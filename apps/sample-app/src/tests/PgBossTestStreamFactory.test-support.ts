@@ -12,6 +12,10 @@ const PgBossTestStreamFactory = new StreamFactoryBuilder("PgBossTestStream")
   .asType<Amount>()
   .withEvent("Ordered")
   .asType<Sequence>()
+  .withEvent("OutboxOnly")
+  .asType<Amount>()
+  .withEvent("Short")
+  .asType<Amount>()
   .withMessages("Funded", (payload, _views, metadata) => [
     PgBossTestQueues.createFromMetadata(metadata, "Funded", { amount: payload.amount }, "it-funds"),
   ])
@@ -28,6 +32,17 @@ const PgBossTestStreamFactory = new StreamFactoryBuilder("PgBossTestStream")
   ])
   .withMessages("Ordered", (payload, _views, metadata) => [
     PgBossTestQueues.createFromMetadata(metadata, "Ordered", { seq: payload.seq }, "it-order"),
+  ])
+  .withMessages("OutboxOnly", (payload, _views, metadata) => [
+    EvDbMessage.createFromMetadata(
+      metadata,
+      "OutboxOnly",
+      { amount: payload.amount },
+      "it-outbox-only",
+    ),
+  ])
+  .withMessages("Short", (payload, _views, metadata) => [
+    PgBossTestQueues.createFromMetadata(metadata, "Short", { amount: payload.amount }, "it-short"),
   ])
   .build();
 
