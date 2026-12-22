@@ -44,9 +44,9 @@ describe("message sink integration (postgres)", () => {
   before(async () => {
     await testManager.start();
     if (!enabled) return;
-    storeClient = EvDbPostgresPrismaClientFactory.create(
-      testManager.getConnection(EVENT_STORE_TYPE.POSTGRES) as string | undefined,
-    );
+    const connection = testManager.getConnection(EVENT_STORE_TYPE.POSTGRES);
+    if (typeof connection !== "string") throw new Error("Postgres connection string is missing");
+    storeClient = EvDbPostgresPrismaClientFactory.create(connection);
   });
 
   beforeEach(async () => {
@@ -96,7 +96,7 @@ describe("message sink integration (postgres)", () => {
     "Given a sink returning 1 message, When store(), Then outbox has exactly that 1 row",
     { skip: !enabled },
     async () => {
-      const sink = new RecordingSink((messages) => [messages[1]!]);
+      const sink = new RecordingSink((messages) => messages.slice(1, 2));
       const adapter = new EvDbPostgresStorageAdapter(storeClient, { messageSink: sink });
       const stream = appendTwoEventsWithTwoMessages(adapter, "sink-2");
 
@@ -104,7 +104,9 @@ describe("message sink integration (postgres)", () => {
 
       const rows = await storeClient.outbox.findMany();
       assert.strictEqual(rows.length, 1);
-      assert.strictEqual(rows[0]!.message_type, "Points Added With Count Notification");
+      const [row] = rows;
+      assert.ok(row);
+      assert.strictEqual(row.message_type, "Points Added With Count Notification");
     },
   );
 

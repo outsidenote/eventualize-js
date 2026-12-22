@@ -95,6 +95,7 @@ by step, with messages and tests.
 | [`@eventualize/postgres-storage-adapter`](packages/adapters/postgres-storage-adapter) | PostgreSQL Prisma client factory |
 | [`@eventualize/mysql-storage-adapter`](packages/adapters/mysql-storage-adapter) | MySQL / MariaDB Prisma client factory |
 | [`@eventualize/dynamodb-storage-adapter`](packages/adapters/dynamodb-storage-adapter) | DynamoDB storage adapter |
+| [`@eventualize/postgres-pgboss`](packages/adapters/postgres-pgboss) | Native pg-boss sink: jobs written in the `store()` transaction |
 | [`@eventualize/eslint-plugin`](packages/eslint-plugin) | Lint rule for stream factory modules |
 
 ## Examples

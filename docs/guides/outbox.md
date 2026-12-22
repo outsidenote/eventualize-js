@@ -167,11 +167,11 @@ Commands do not change. Get the stream, append, store:
 
 ```ts
 // commands/deposit.ts
-import FundsStreamFactory, { type FundsStreamType } from "../FundsStream/FundsStreamFactory.js";
+import FundsStreamFactory from "../FundsStream/FundsStreamFactory.js";
 import { storage } from "../infrastructure/storage.js";
 
 export async function deposit(accountId: string, amount: number, currency: string) {
-  const stream = (await FundsStreamFactory.get(accountId, storage, storage)) as FundsStreamType;
+  const stream = await FundsStreamFactory.get(accountId, storage, storage);
   stream.appendEventFundsDeposited({ amount, Currency: currency });
   await stream.store(); // one transaction: event row + "Deposit" job on "funds"
 }
@@ -185,6 +185,16 @@ The worker uses the pg-boss API. `EvDbPgBossJobData<TType, TPayload>` types `job
 // workers/funds-worker.ts
 import type { EvDbPgBossJobData } from "@eventualize/postgres-pgboss/EvDbPgBossJobData";
 import { boss } from "../infrastructure/storage.js";
+
+// Your own side effect. This stub stands in for it.
+const ledger = {
+  credit: async (accountId: string, amount: number, currency: string): Promise<void> => {
+    console.log("credit", accountId, amount, currency);
+  },
+  debit: async (accountId: string, amount: number, currency: string): Promise<void> => {
+    console.log("debit", accountId, amount, currency);
+  },
+};
 
 type FundsJob =
   | EvDbPgBossJobData<"Deposit", { depositAmount: number; currency: string; balanceAfter: number }>
@@ -232,10 +242,12 @@ EvDbPgBossMessageSink.create(boss, [FundsQueues], { outboxChannels: ["risk"] });
 - `orderBy: "stream"` sets the job `singletonKey` to `<streamType>:<streamId>`. On a
   `key_strict_fifo` queue, each key has one job at a time. The type allows it only
   on `key_strict_fifo` and `standard` queues. It is the default there.
-- The sink gives each job a UUIDv7 `id`, in append order. This orders the jobs of
-  one `store()`, which all share one `created_on`.
-- Keep pg-boss `orderByCreatedOn` on (it is the default). Do not turn it off in
-  workers. Use `orderBy: "stream"` for per-stream order.
+- The sink gives each job a UUIDv7 `id`, in append order. On `key_strict_fifo`
+  queues this orders the jobs of one `store()`, which all share one `created_on`.
+  On `standard` queues the ids do not guarantee processing order.
+- The pg-boss fetch option `orderByCreatedOn` is deprecated and ignored in pg-boss
+  12.38: the fetch sort is always on. It has no effect, so you need not set it.
+  Use `orderBy: "stream"` on a `key_strict_fifo` queue for per-stream order.
 
 ### Things to know
 
@@ -249,7 +261,10 @@ EvDbPgBossMessageSink.create(boss, [FundsQueues], { outboxChannels: ["risk"] });
   fewer jobs than the sink sent, `store()` throws `EvDbPgBossJobNotInsertedError`.
 - **Missing queue.** Call `ensure(boss)` at startup. If a queue is missing at insert
   time, `store()` fails. pg-boss caches queues, so this shows only on a cache miss.
-  A queue that you delete while the app runs is not detected. Do not delete live queues.
+  A queue that you delete while the app runs is not caught by this cache check.
+  pg-boss has a foreign key from the job to the queue, so it should reject the insert
+  (at commit, if the key is deferred). Then `store()` fails and rolls back. Do not
+  delete live queues.
 - **A failed job stops its stream** on `key_strict_fifo`, as in Option A.
 - **No sink, no change.** Without `messageSink`, `store()` writes the outbox as before.
 - **pg-boss 12.38.** The sink was tested with pg-boss 12.38.

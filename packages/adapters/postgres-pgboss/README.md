@@ -47,8 +47,8 @@ Use it in a stream factory:
 `orderBy` is `"stream"` or `"none"`. `"stream"` sets the job `singletonKey` to
 `<streamType>:<streamId>`. It is allowed only with `key_strict_fifo` and `standard`
 policies, and it is the default for them. For other policies it is `"none"`.
-Keep pg-boss `orderByCreatedOn` on (the default) and use `orderBy: "stream"` for
-per-stream order.
+For per-stream order, use `orderBy: "stream"` on a `key_strict_fifo` queue. The
+pg-boss fetch option `orderByCreatedOn` is deprecated and has no effect in 12.38.
 
 ## Sink
 
@@ -93,7 +93,8 @@ Both reject `store()`, and the transaction rolls back.
 Every job has `data` of type `EvDbPgBossJobData<TType, TPayload>`:
 `messageId`, `streamType`, `streamId`, `offset`, `eventType`, `channel`, `messageType`,
 `traceparent?`, `tracestate?`, `capturedAt` (ISO string), `capturedBy`, `payload`.
-The job `id` is a separate monotonic UUIDv7.
+The job `id` is a separate monotonic UUIDv7. It orders the jobs of one `store()` only on
+`key_strict_fifo` queues. On `standard` queues it does not guarantee processing order.
 
 ```ts
 import type { EvDbPgBossJobData } from "@eventualize/postgres-pgboss/EvDbPgBossJobData";
@@ -112,8 +113,10 @@ await boss.work<FundsJob>("funds", { localConcurrency: 4 }, async ([job]) => {
 - With a sink, `store()` uses a Prisma interactive transaction. Prisma's default
   timeout is 5 s. Raise it with `transactionOptions` on the `PrismaClient`.
 - If a job insert fails, the transaction rolls back the events and earlier jobs.
-- A queue that you delete while the app runs is not detected. pg-boss caches queues. Call
-  `ensure()` at startup and do not delete live queues.
+- A queue that you delete while the app runs is not caught by the sink's cache check (pg-boss
+  caches queues). pg-boss's foreign key from job to queue should reject the insert (at
+  commit, if deferred), so `store()` fails and rolls back. Call `ensure()` at startup and
+  do not delete live queues.
 
 ## Docs
 

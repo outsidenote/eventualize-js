@@ -119,6 +119,7 @@ must keep the lint count. If a count goes up, revert and try another way.
 | Change detection, pointer rows, `DeepReadonly` view state | [docs/guides/immutable-state.md](docs/guides/immutable-state.md) and [docs/guides/snapshots.md](docs/guides/snapshots.md) |
 | Snapshot table or copy scripts (`snapshot_v2`, `copySnapshotsToV2`) | [docs/guides/storage-adapters.md](docs/guides/storage-adapters.md) and the adapter READMEs |
 | Outbox table or message fields | [docs/guides/outbox.md](docs/guides/outbox.md) |
+| Native pg-boss sink (`@eventualize/postgres-pgboss`, `EvDbPrismaMessageSink`) | [docs/guides/outbox.md](docs/guides/outbox.md) (Native pg-boss sink section), [packages/adapters/postgres-pgboss/README.md](packages/adapters/postgres-pgboss/README.md), [docs/adr/0006-native-pgboss-sink.md](docs/adr/0006-native-pgboss-sink.md) |
 | OTel spans or attributes | [docs/guides/opentelemetry.md](docs/guides/opentelemetry.md) |
 | Adapter interface or schema | [docs/guides/storage-adapters.md](docs/guides/storage-adapters.md) |
 | Commands, layout, conventions | This file |

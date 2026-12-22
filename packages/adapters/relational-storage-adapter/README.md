@@ -40,6 +40,31 @@ snapshots with that package's `scripts/copy-snapshot-to-snapshot-v2.sql`. See
 [Snapshot rows and `snapshot_v2`](https://github.com/outsidenote/eventualize-js/blob/main/docs/guides/storage-adapters.md#snapshot-rows-and-snapshot_v2)
 for the rollout order.
 
+## Message sink (extension point)
+
+`EvDbPrismaMessageSink` lets you run your own writes in the transaction that stores the
+events. Pass it as `messageSink` in the adapter options.
+
+```ts
+import type {
+  EvDbPrismaMessageSink,
+  EvDbPrismaTransaction,
+} from "@eventualize/relational-storage-adapter/EvDbPrismaMessageSink";
+
+interface EvDbPrismaMessageSink {
+  write(
+    tx: EvDbPrismaTransaction, // the Prisma client of the running transaction
+    messages: ReadonlyArray<EvDbMessage>, // in append order
+  ): Promise<ReadonlyArray<EvDbMessage>>; // the messages to also write to `outbox`
+}
+```
+
+The adapter calls `write` after it inserts the events. If `write` throws, the whole
+transaction rolls back. With a sink, `store()` uses a Prisma interactive transaction
+instead of the batch `$transaction([...])`. Without a sink, nothing changes. For a ready
+sink, see the
+[native pg-boss sink](https://github.com/outsidenote/eventualize-js/blob/main/docs/guides/outbox.md#native-pg-boss-sink-postgres).
+
 ## Prisma version
 
 Prisma is a regular dependency, pinned to the exact version that generated the

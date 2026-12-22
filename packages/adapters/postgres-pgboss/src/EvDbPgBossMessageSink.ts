@@ -11,7 +11,10 @@ import { EvDbPgBossUnroutedChannelError } from "./EvDbPgBossUnroutedChannelError
 import { EvDbPgBossJobNotInsertedError } from "./EvDbPgBossJobNotInsertedError.js";
 
 export interface EvDbPgBossMessageSinkOptions {
-  /** Channels that go to the `outbox` table only. */
+  /**
+   * Channels that also go to the `outbox` table. A channel that is also a queue gets a
+   * pg-boss job and an outbox row. A channel that is not a queue gets only the outbox row.
+   */
   outboxChannels?: ReadonlyArray<string>;
   /** Also write every message to the `outbox` table. Default false. */
   alsoWriteOutbox?: boolean;

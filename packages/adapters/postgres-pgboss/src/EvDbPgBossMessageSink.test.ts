@@ -53,8 +53,10 @@ const fundsStrict = EvDbPgBossQueues.define({ funds: { policy: "key_strict_fifo"
 const fundsUnordered = EvDbPgBossQueues.define({ funds: { orderBy: "none" } });
 const fundsAndRisk = EvDbPgBossQueues.define({ funds: {}, risk: {} });
 
-function messageIdOf(job: JobInsert): unknown {
-  return job.data !== undefined && "messageId" in job.data ? job.data.messageId : undefined;
+function messageIdOf(job: JobInsert): string | undefined {
+  if (job.data === undefined || !("messageId" in job.data)) return undefined;
+  const { messageId } = job.data;
+  return typeof messageId === "string" ? messageId : undefined;
 }
 
 function expectedData(m: EvDbMessage): EvDbPgBossJobData {

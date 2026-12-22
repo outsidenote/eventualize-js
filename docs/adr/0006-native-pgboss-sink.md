@@ -47,8 +47,9 @@ How jobs are written: `boss.insert(queue, jobs, { db, returnId: true })`, with a
 rejected raw `INSERT INTO pgboss.job` and the trigger.
 
 Order: each job gets a monotonic UUIDv7 `id` in append order, because all jobs of
-one transaction share `created_on`. `orderBy: "stream"` sets `singletonKey` to
-`<streamType>:<streamId>`. The type allows it only on `key_strict_fifo` and
+one transaction share `created_on`. This gives per-stream order only on
+`key_strict_fifo` queues. On `standard` queues the ids do not guarantee processing
+order. `orderBy: "stream"` sets `singletonKey` to `<streamType>:<streamId>`. The type allows it only on `key_strict_fifo` and
 `standard` queues. After each insert, the sink compares the returned ids with the
 jobs sent, because pg-boss uses `ON CONFLICT DO NOTHING`. A shortfall throws
 `EvDbPgBossJobNotInsertedError`.
@@ -63,7 +64,10 @@ jobs sent, because pg-boss uses `ON CONFLICT DO NOTHING`. A shortfall throws
   The sink relies on the caller's rollback.
 - `boss.insert` reads queue settings through pg-boss's own pool, outside our
   transaction. It throws `Queue <name> does not exist` only on a cache miss. A queue
-  deleted while the app runs is not detected (known limit; call `ensure()` at startup).
+  deleted while the app runs is not caught by this check. The job table has a foreign
+  key `job.name` to `queue(name)` (`ON DELETE RESTRICT`), so the insert should be
+  rejected by it (at commit, if pg-boss created it as deferred) and `store()` fails and
+  rolls back. Call `ensure()` at startup and do not delete live queues.
 - A stream factory that imports a queue map is meant for the Postgres adapter.
 - `tx.$queryRawUnsafe` returns untyped rows. The conversion to pg-boss's `{ rows }`
   sits in one small function.
