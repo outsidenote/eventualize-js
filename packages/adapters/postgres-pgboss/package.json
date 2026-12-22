@@ -45,7 +45,12 @@
   "dependencies": {
     "@eventualize/postgres-storage-adapter": "workspace:^",
     "@eventualize/relational-storage-adapter": "workspace:^",
-    "@eventualize/types": "workspace:^",
+    "@eventualize/types": "workspace:^"
+  },
+  "peerDependencies": {
+    "pg-boss": "^12.38.0"
+  },
+  "devDependencies": {
     "pg-boss": "^12.38.0"
   },
   "files": [

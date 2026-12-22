@@ -32,7 +32,8 @@ Design spec: [`docs/superpowers/specs/2026-12-22-pgboss-native-sink-design.md`](
 - **D6 A missing queue fails `store()`.** The transaction rolls back. See the
   limit below.
 - **D7 A separate package.** `@eventualize/postgres-pgboss`. Only it depends on
-  `pg-boss`.
+  `pg-boss`, as a peer dependency (`^12.38.0`, see ADR 0004). The user passes
+  in their own `PgBoss` instance, so the app and the sink share one copy.
 - **D8 Ship the sink, the typed queue map and `EvDbPgBossJobData`.** No worker
   wrapper. Workers use the pg-boss API.
 - **D9 Typed queue map.** `EvDbPgBossQueues.define` and `createFromMetadata`

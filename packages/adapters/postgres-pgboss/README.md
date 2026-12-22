@@ -5,7 +5,7 @@ Native [pg-boss](https://github.com/timgit/pg-boss) sink for the
 `store()` writes pg-boss jobs in the same transaction as the events. There is no outbox
 row, no trigger and no relay.
 
-Tested with pg-boss 12.38.0. The package depends on `pg-boss` `^12.38.0`.
+Tested with pg-boss 12.38.0. `pg-boss` is a peer dependency (`^12.38.0`). Install it next to this package.
 
 ## Install
 
