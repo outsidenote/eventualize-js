@@ -1,0 +1,24 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2020",
+    "strict": true
+  },
+  "references": [
+    {
+      "path": "../../types"
+    },
+    {
+      "path": "../relational-storage-adapter"
+    },
+    {
+      "path": "../postgres-storage-adapter"
+    }
+  ],
+  "include": ["src/**/*"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.test-support.ts"]
+}
