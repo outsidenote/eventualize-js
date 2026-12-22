@@ -6,7 +6,7 @@ A small funds service that shows the full outbox pipeline:
 HTTP command ─► stream.store() ─► Postgres events + outbox
                                        │
                                        ├─ Debezium CDC ─► Kafka ─► risk service
-                                       └─ trigger ─► pg-boss ─► leaderboard (MongoDB)
+                                       └─ pg-boss sink (same tx) ─► pg-boss ─► leaderboard (MongoDB)
 ```
 
 Traces from every step go through an OTel collector to the Aspire dashboard.
@@ -27,17 +27,17 @@ pnpm --filter e2e-funds start          # main, risk and catalog servers
 
 ## Services
 
-| Service | Port | Notes |
-|---------|------|-------|
-| Main API | 3014 | `POST /api/funds/deposit`, `POST /api/funds/withdraw`, `GET /api/funds/leaderboard`, `/openapi.json`, `/asyncapi.json` |
-| Risk service | 3013 | Kafka consumer |
-| Catalog UI | 3099 | OpenAPI and AsyncAPI docs of all services |
-| Postgres | 5434 | user `funds`, db `funds`, logical WAL for Debezium |
-| Kafka | 9092 | |
-| Debezium Connect | 8083 | |
-| MongoDB | 27017 | Leaderboard read model |
-| Aspire dashboard | 18888 | Traces and logs |
-| OTel collector | 4317 / 4318 | OTLP gRPC / HTTP |
+| Service          | Port        | Notes                                                                                                                  |
+| ---------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Main API         | 3014        | `POST /api/funds/deposit`, `POST /api/funds/withdraw`, `GET /api/funds/leaderboard`, `/openapi.json`, `/asyncapi.json` |
+| Risk service     | 3013        | Kafka consumer                                                                                                         |
+| Catalog UI       | 3099        | OpenAPI and AsyncAPI docs of all services                                                                              |
+| Postgres         | 5434        | user `funds`, db `funds`, logical WAL for Debezium                                                                     |
+| Kafka            | 9092        |                                                                                                                        |
+| Debezium Connect | 8083        |                                                                                                                        |
+| MongoDB          | 27017       | Leaderboard read model                                                                                                 |
+| Aspire dashboard | 18888       | Traces and logs                                                                                                        |
+| OTel collector   | 4317 / 4318 | OTLP gRPC / HTTP                                                                                                       |
 
 ## Code layout
 

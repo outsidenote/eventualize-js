@@ -53,6 +53,9 @@ importers:
       '@eventualize/core':
         specifier: workspace:^
         version: link:../../../packages/core
+      '@eventualize/postgres-pgboss':
+        specifier: workspace:^
+        version: link:../../../packages/adapters/postgres-pgboss
       '@eventualize/postgres-storage-adapter':
         specifier: workspace:^
         version: link:../../../packages/adapters/postgres-storage-adapter

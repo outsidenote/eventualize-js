@@ -30,12 +30,13 @@ export const leaderboardAsyncApi: AsyncApiFragment = {
         contentType: "application/json",
         payload: {
           type: "object",
-          required: ["metadata", "payload"],
+          required: ["messageId", "streamId", "payload"],
           properties: {
-            metadata: {
-              type: "object",
-              properties: { outboxId: { type: "string" } },
-            },
+            messageId: { type: "string" },
+            streamType: { type: "string" },
+            streamId: { type: "string" },
+            offset: { type: "number" },
+            messageType: { type: "string" },
             payload: {
               type: "object",
               properties: {
