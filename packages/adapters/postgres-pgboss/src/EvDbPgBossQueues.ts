@@ -3,7 +3,7 @@ import EvDbMessage from "@eventualize/types/messages/EvDbMessage";
 import type IEvDbEventMetadata from "@eventualize/types/events/IEvDbEventMetadata";
 import type { IEvDbPayloadData } from "@eventualize/types/events/IEvDbPayloadData";
 
-type EvDbPgBossOrderBy = "stream" | "none";
+export type EvDbPgBossOrderBy = "stream" | "none";
 
 /**
  * pg-boss queue options plus `orderBy`: whether jobs of one stream are sent with the stream
@@ -22,16 +22,20 @@ export class EvDbPgBossQueues<TName extends string> {
   readonly #configs: Readonly<Record<string, EvDbPgBossQueueConfig>>;
   public readonly names: ReadonlyArray<TName>;
 
-  private constructor(configs: Readonly<Record<string, EvDbPgBossQueueConfig>>) {
+  private constructor(
+    configs: Readonly<Record<string, EvDbPgBossQueueConfig>>,
+    names: ReadonlyArray<TName>,
+  ) {
     this.#configs = configs;
-    // Object.keys returns string[]; the keys are exactly TName because `define` infers TName from them.
-    this.names = Object.keys(configs) as TName[];
+    this.names = names;
   }
 
   public static define<const TMap extends Record<string, EvDbPgBossQueueConfig>>(
     map: TMap,
   ): EvDbPgBossQueues<Extract<keyof TMap, string>> {
-    return new EvDbPgBossQueues<Extract<keyof TMap, string>>(map);
+    const names: Array<Extract<keyof TMap, string>> = [];
+    for (const name in map) names.push(name);
+    return new EvDbPgBossQueues(map, names);
   }
 
   // Method syntax (not arrow properties) keeps EvDbPgBossQueues<"a"> assignable to EvDbPgBossQueues<string>.

@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import type { PgBoss } from "pg-boss";
+import type { PgBoss, QueueResult } from "pg-boss";
 import EvDbStreamCursor from "@eventualize/types/stream/EvDbStreamCursor";
 import type IEvDbEventMetadata from "@eventualize/types/events/IEvDbEventMetadata";
 import { EvDbPgBossQueues } from "./EvDbPgBossQueues.js";
@@ -11,6 +11,30 @@ const metadata: IEvDbEventMetadata = {
   capturedAt: new Date("2026-01-01T00:00:00Z"),
   capturedBy: "tester",
 };
+
+const existingQueue = (name: string): QueueResult => ({
+  name,
+  policy: "standard",
+  deferredCount: 0,
+  blockedCount: 0,
+  queuedCount: 0,
+  readyCount: 0,
+  activeCount: 0,
+  failedCount: 0,
+  totalCount: 0,
+  completedDelta: 0,
+  failedDelta: 0,
+  createdDelta: 0,
+  deltaSeconds: null,
+  deltaOn: null,
+  waitBins: null,
+  runBins: null,
+  readyOldestSeconds: null,
+  table: "job",
+  createdOn: new Date(0),
+  updatedOn: new Date(0),
+  singletonsActive: null,
+});
 
 describe("EvDbPgBossQueues", () => {
   test("Given define with key_strict_fifo, Then names lists the queue and orderBy defaults to stream", () => {
@@ -24,7 +48,7 @@ describe("EvDbPgBossQueues", () => {
     assert.equal(queues.orderByOf("s"), "none");
   });
 
-  test("Given define with standard policy and explicit none, Then orderBy is none", () => {
+  test("Given define with default policy and with explicit none, Then orderBy is stream and none", () => {
     const queues = EvDbPgBossQueues.define({ a: {}, b: { orderBy: "none" } });
     assert.equal(queues.orderByOf("a"), "stream");
     assert.equal(queues.orderByOf("b"), "none");
@@ -46,15 +70,17 @@ describe("EvDbPgBossQueues", () => {
     });
     const created: Array<[string, object | undefined]> = [];
     const boss: Pick<PgBoss, "getQueue" | "createQueue"> = {
-      getQueue: async (name) =>
-        name === "funds"
-          ? null
-          : ({ name, policy: "standard" } as Awaited<ReturnType<PgBoss["getQueue"]>>),
+      getQueue: async (name) => (name === "funds" ? null : existingQueue(name)),
       createQueue: async (name, options) => {
         created.push([name, options]);
       },
     };
     await queues.ensure(boss);
     assert.deepEqual(created, [["funds", { policy: "key_strict_fifo", retryLimit: 3 }]]);
+  });
+
+  test("Given an unknown queue name, When orderByOf, Then throws", () => {
+    const queues: EvDbPgBossQueues<string> = EvDbPgBossQueues.define({ funds: {} });
+    assert.throws(() => queues.orderByOf("nope"), /Unknown pg-boss queue "nope"/);
   });
 });
