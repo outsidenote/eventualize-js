@@ -24,6 +24,26 @@ const storage = new EvDbPrismaStorageAdapter(client, { kind: "postgres" });
 
 `create()` without an argument reads the `POSTGRES_CONNECTION` env var.
 
+## `EvDbPostgresStorageAdapter` and `messageSink`
+
+`EvDbPostgresStorageAdapter` is an `EvDbPrismaStorageAdapter` for Postgres. It takes
+`constructor(prisma, { messageSink? })`. A `messageSink` (`EvDbPrismaMessageSink`) writes
+messages inside the `store()` transaction, for example as pg-boss jobs with
+[`@eventualize/postgres-pgboss`](https://www.npmjs.com/package/@eventualize/postgres-pgboss).
+Without a sink, `store()` behaves as before.
+
+```ts
+import EvDbPostgresStorageAdapter from "@eventualize/postgres-storage-adapter/EvDbPostgresStorageAdapter";
+import { EvDbPgBossMessageSink } from "@eventualize/postgres-pgboss/EvDbPgBossMessageSink";
+
+const storage = new EvDbPostgresStorageAdapter(client, {
+  messageSink: EvDbPgBossMessageSink.create(boss, [FundsQueues]),
+});
+```
+
+With a sink, `store()` uses a Prisma interactive transaction. Prisma's default timeout
+for it is 5 s. Raise it with `transactionOptions` on the `PrismaClient`.
+
 ## Tables
 
 The database needs the tables `events`, `outbox` and `snapshot_v2`. Apply the SQL

@@ -34,6 +34,7 @@ Pick the page by what you need right now.
 - [ADR 0003: per-view snapshot strategy](adr/0003-per-view-snapshot-strategy.md)
 - [ADR 0004: peer dependency ranges stop at the next major](adr/0004-peer-ranges-stop-at-next-major.md)
 - [ADR 0005: snapshot pointer rows and change detection](adr/0005-snapshot-pointer-rows.md)
+- [ADR 0006: native pg-boss sink for the Postgres adapter](adr/0006-native-pgboss-sink.md)
 - [OpenTelemetry API design](design/otel-api-design.md) and
   [PRD](design/otel-prd.md)
 
@@ -42,6 +43,7 @@ Pick the page by what you need right now.
 - Package READMEs: [core](../packages/core), [types](../packages/types),
   [relational](../packages/adapters/relational-storage-adapter),
   [postgres](../packages/adapters/postgres-storage-adapter),
+  [postgres-pgboss](../packages/adapters/postgres-pgboss),
   [mysql](../packages/adapters/mysql-storage-adapter),
   [dynamodb](../packages/adapters/dynamodb-storage-adapter),
   [eslint-plugin](../packages/eslint-plugin)

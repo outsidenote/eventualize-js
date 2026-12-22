@@ -59,6 +59,7 @@ must keep the lint count. If a count goes up, revert and try another way.
 | `packages/core` | Streams, views, messages, `StreamFactoryBuilder`, replay, clone, OTel. |
 | `packages/adapters/relational-storage-adapter` | Prisma-based base adapter for SQL. Holds the generated Prisma client. |
 | `packages/adapters/{postgres,mysql}-storage-adapter` | SQL adapters. Each has `prisma/schema.prisma`. |
+| `packages/adapters/postgres-pgboss` | Native pg-boss sink for the Postgres adapter. Only package that depends on `pg-boss`. |
 | `packages/adapters/dynamodb-storage-adapter` | DynamoDB adapter. |
 | `packages/eslint-plugin` | Rule `enforce-stream-factory-module`. |
 | `apps/sample-app` | Sample streams (`PointsStream`, `FundsStream`) **and** the integration test harness (`src/tests/`). |
