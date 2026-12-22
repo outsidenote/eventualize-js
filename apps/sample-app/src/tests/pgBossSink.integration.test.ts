@@ -18,7 +18,6 @@ import type {
 import type EvDbMessage from "@eventualize/types/messages/EvDbMessage";
 import { PgBossNeverCreatedQueues, PgBossTestQueues } from "./PgBossTestQueues.test-support.js";
 import PgBossTestStreamFactory from "./PgBossTestStreamFactory.test-support.js";
-import type { PgBossTestStreamType } from "./PgBossTestStreamFactory.test-support.js";
 
 type PostgresClient = ReturnType<typeof EvDbPostgresPrismaClientFactory.create>;
 
@@ -55,7 +54,7 @@ describe("pg-boss sink integration (postgres)", () => {
   });
 
   const createStream = (streamId: string, adapter: EvDbPostgresStorageAdapter) =>
-    PgBossTestStreamFactory.create(streamId, adapter, adapter) as PgBossTestStreamType;
+    PgBossTestStreamFactory.create(streamId, adapter, adapter);
 
   const createAdapter = (options: { outboxChannels?: string[] } = {}) =>
     new EvDbPostgresStorageAdapter(storeClient, {
@@ -69,7 +68,8 @@ describe("pg-boss sink integration (postgres)", () => {
   before(async () => {
     await testManager.start();
     if (!enabled) return;
-    const connection = testManager.getConnection(EVENT_STORE_TYPE.POSTGRES) as string;
+    const connection = testManager.getConnection(EVENT_STORE_TYPE.POSTGRES);
+    if (typeof connection !== "string") throw new Error("Postgres connection string is missing");
     storeClient = EvDbPostgresPrismaClientFactory.create(connection);
     boss = new PgBoss(connection);
     await boss.start();
@@ -84,8 +84,8 @@ describe("pg-boss sink integration (postgres)", () => {
 
   after(async () => {
     if (enabled) {
-      await boss.stop({ graceful: false });
-      await storeClient.$disconnect();
+      await boss?.stop({ graceful: false });
+      await storeClient?.$disconnect();
     }
     await testManager.stop();
   });
@@ -127,6 +127,24 @@ describe("pg-boss sink integration (postgres)", () => {
       });
 
       assert.deepStrictEqual(await counts(), { events: 0, outbox: 0 });
+    },
+  );
+
+  test(
+    "Given a job already inserted for it-funds and then a missing queue in the same store(), When store(), Then it rejects and events count 0 and it-funds has 0 jobs",
+    { skip: !enabled },
+    async () => {
+      const stream = createStream("pgb-atomic", createAdapter());
+      stream.appendEventFunded({ amount: 1 });
+      stream.appendEventMissing({ amount: 2 });
+
+      await assert.rejects(stream.store(), (error: Error) => {
+        assert.ok(error.message.includes("does not exist"), `message was: ${error.message}`);
+        return true;
+      });
+
+      assert.deepStrictEqual(await counts(), { events: 0, outbox: 0 });
+      assert.strictEqual((await boss.findJobs("it-funds")).length, 0);
     },
   );
 
@@ -177,14 +195,15 @@ describe("pg-boss sink integration (postgres)", () => {
 
       const handled = new Map<string, string[]>();
       const failedOnce = new Set<string>();
-      const failingStream = streamIds[1]!;
-      const failingMessageId = recording.messageIdsByStream.get(failingStream)![4]!;
+      const failingMessageId = recording.messageIdsByStream.get(streamIds[1] ?? "")?.[4];
+      if (failingMessageId === undefined) throw new Error("failing message id not recorded");
       const workerId = await boss.work<EvDbPgBossJobData, void>(
         "it-order",
         { localConcurrency: 4 },
         async ([job]: Job<EvDbPgBossJobData>[]) => {
           await sleep(Math.floor(Math.random() * 21));
-          const { streamId, messageId } = job!.data;
+          if (job === undefined) throw new Error("worker got an empty batch");
+          const { streamId, messageId } = job.data;
           if (messageId === failingMessageId && !failedOnce.has(messageId)) {
             failedOnce.add(messageId);
             throw new Error("planned one-time failure");
