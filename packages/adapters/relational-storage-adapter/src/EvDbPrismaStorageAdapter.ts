@@ -18,6 +18,7 @@ import { evDbTracerFor } from "@eventualize/types/telemetry/EvDbSpanPolicy";
 import { trace, SpanStatusCode } from "@opentelemetry/api";
 import { Prisma } from "./generated/prisma/client.js";
 import type { PrismaClient } from "./generated/prisma/client.js";
+import type { EvDbPrismaMessageSink } from "./EvDbPrismaMessageSink.js";
 import { PrismaQueryProvider } from "./EvDbRelationalStorageAdapterQueries.js";
 
 const TRACER_NAME = "@eventualize/relational-adapter";
@@ -29,6 +30,26 @@ const deserializePayload = (payload: unknown): IEvDbPayloadData => {
     return payload as IEvDbPayloadData;
   }
   return {};
+};
+
+const toOutboxRow = (message: EvDbMessage): Prisma.outboxCreateInput => {
+  const streamCursor = message.streamCursor as EvDbStreamCursor;
+  return {
+    id: message.id,
+    stream_type: streamCursor.streamType,
+    stream_id: streamCursor.streamId,
+    offset: streamCursor.offset,
+    event_type: message.eventType,
+    channel: message.channel,
+    message_type: message.messageType,
+    traceparent: message.traceparent,
+    tracestate: message.tracestate,
+    captured_by: message.capturedBy,
+    captured_at: message.capturedAt,
+    stored_at: message.storedAt,
+    payload: message.payload as unknown as Prisma.InputJsonValue,
+    serialize_type: "json",
+  };
 };
 
 /**
@@ -144,6 +165,14 @@ export class EvDbPrismaStorageAdapter
     );
   }
 
+  /**
+   * Message sink that runs inside the store transaction. Base: none.
+   * Subclasses override it to write messages in the same transaction as the events.
+   */
+  protected getMessageSink(): EvDbPrismaMessageSink | undefined {
+    return undefined;
+  }
+
   private async _storeStreamAsync(
     events: ReadonlyArray<EvDbEvent>,
     messages: ReadonlyArray<EvDbMessage>,
@@ -165,34 +194,26 @@ export class EvDbPrismaStorageAdapter
         };
       });
 
-      const messagesToInsert: Prisma.outboxCreateInput[] = messages.map((message) => {
-        const streamCursor = message.streamCursor as EvDbStreamCursor;
-        return {
-          id: message.id,
-          stream_type: streamCursor.streamType,
-          stream_id: streamCursor.streamId,
-          offset: streamCursor.offset,
-          event_type: message.eventType,
-          channel: message.channel,
-          message_type: message.messageType,
-          traceparent: message.traceparent,
-          tracestate: message.tracestate,
-          captured_by: message.capturedBy,
-          captured_at: message.capturedAt,
-          stored_at: message.storedAt,
-          payload: message.payload as unknown as Prisma.InputJsonValue,
-          serialize_type: "json",
-        };
-      });
+      const sink = this.getMessageSink();
+      let numEvents: number;
+      if (sink === undefined) {
+        const storeEventsQuery = this.queryProvider.saveEvents(eventsToInsert);
+        const storeMessagesQuery = this.queryProvider.saveMessages(messages.map(toOutboxRow));
+        const queryResult = await this.prisma.$transaction([storeEventsQuery, storeMessagesQuery]);
+        numEvents = queryResult[0].count;
+      } else {
+        numEvents = await this.prisma.$transaction(async (tx) => {
+          const stored = await tx.events.createMany({ data: eventsToInsert });
+          const toOutbox = await sink.write(tx, messages);
+          if (toOutbox.length > 0) {
+            await tx.outbox.createMany({ data: toOutbox.map(toOutboxRow) });
+          }
+          return stored.count;
+        });
+      }
 
-      const storeEventsQuery = this.queryProvider.saveEvents(eventsToInsert);
-      const storeMessagesQuery = this.queryProvider.saveMessages(messagesToInsert);
-
-      const queryResult = await this.prisma.$transaction([storeEventsQuery, storeMessagesQuery]);
-
-      const numEvents = queryResult[0].count;
-      const numMessages = messagesToInsert.reduce(
-        (prev, { message_type: t }) => Object.assign(prev, { [t]: (prev[t] ?? 0) + 1 }),
+      const numMessages = messages.reduce(
+        (prev, { messageType: t }) => Object.assign(prev, { [t]: (prev[t] ?? 0) + 1 }),
         {} as Record<string, number>,
       );
       return new StreamStoreAffected(numEvents, new Map(Object.entries(numMessages)));
