@@ -8,7 +8,7 @@ describe("FundsQueues", () => {
     assert.strictEqual(FundsQueues.orderByOf(CALCULATE_BALANCE_QUEUE), "stream");
   });
 
-  test("Given the queue map, When ensure runs, Then the queue is created with key_strict_fifo and retryLimit 3", async () => {
+  test("Given the queue map, When ensure runs, Then the queue is created with key_strict_fifo, retryLimit 3 and expireInSeconds 60", async () => {
     const created: Array<{ name: string; options: Omit<Queue, "name"> | undefined }> = [];
     const boss: Pick<PgBoss, "getQueue" | "createQueue"> = {
       getQueue: async () => null,
@@ -18,7 +18,10 @@ describe("FundsQueues", () => {
     };
     await FundsQueues.ensure(boss);
     assert.deepStrictEqual(created, [
-      { name: CALCULATE_BALANCE_QUEUE, options: { policy: "key_strict_fifo", retryLimit: 3 } },
+      {
+        name: CALCULATE_BALANCE_QUEUE,
+        options: { policy: "key_strict_fifo", retryLimit: 3, expireInSeconds: 60 },
+      },
     ]);
   });
 });

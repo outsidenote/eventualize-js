@@ -52,6 +52,32 @@ const byKey = (items: TimelineItem[], key: string): TimelineItem => {
 };
 
 describe("buildTimeline", () => {
+  test("Given funds#3, its job, an attempt and balance src #3, When buildTimeline, Then sourceOffset is 3 on job, attempt and balance items and null on funds", () => {
+    const items = buildTimeline(
+      [funds(3, 0), balance(0, 6, 3)],
+      [job("job-1", 1, 3)],
+      [attempt("job-1", 1, 5, 7, "succeeded")],
+    );
+    assert.deepStrictEqual(
+      items.map((i) => [i.kind, i.sourceOffset]),
+      [
+        ["funds", null],
+        ["jobCreated", 3],
+        ["attemptStarted", 3],
+        ["balance", 3],
+        ["attemptEnded", 3],
+      ],
+    );
+  });
+
+  test("Given an attempt whose job row is gone, When buildTimeline, Then its sourceOffset is null", () => {
+    const items = buildTimeline([], [], [attempt("job-x", 1, 0, 1, "succeeded")]);
+    assert.deepStrictEqual(
+      items.map((i) => i.sourceOffset),
+      [null, null],
+    );
+  });
+
   test("Given funds#0 and job created at the same time, When buildTimeline, Then funds item comes first", () => {
     const items = buildTimeline([funds(0, 0)], [job("job-1", 0, 0)], []);
     assert.deepStrictEqual(

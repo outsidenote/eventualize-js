@@ -199,7 +199,15 @@ export function createApp({ storage, pool, boss, settings }: AppDeps): Express {
       if (job.state !== "failed") {
         throw new ConflictError(`job ${id} is ${job.state}; only a failed job can be retried`);
       }
-      await boss.retry(CALCULATE_BALANCE_QUEUE, id);
+      // pg-boss 12.38 types `retry()` as an empty `CommandResponse`; at run time it carries
+      // `affected`, the rows moved from `failed` to `retry`.
+      const result = await boss.retry(CALCULATE_BALANCE_QUEUE, id);
+      const affected =
+        "affected" in result && typeof result.affected === "number" ? result.affected : 0;
+      if (affected === 0) {
+        // The job left `failed` between the read and the retry (e.g. someone else retried it).
+        throw new ConflictError(`job ${id} is no longer failed; nothing was retried`);
+      }
       res.json({ id, retried: true });
     }),
   );

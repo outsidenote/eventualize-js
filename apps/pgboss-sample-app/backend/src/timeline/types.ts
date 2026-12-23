@@ -40,6 +40,8 @@ export type TimelineItem = {
   readonly balanceOffset: number | null;
   readonly jobId: string | null;
   readonly attempt: number | null;
+  /** Funds offset this item comes from: set for balance, jobCreated and attempt items; `null` for funds. */
+  readonly sourceOffset: number | null;
 };
 
 export type JobStateAt =

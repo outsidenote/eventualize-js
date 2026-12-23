@@ -155,6 +155,19 @@ describe("processBalanceJob", () => {
     assert.strictEqual(balance.lastSourceOffset, 1);
   });
 
+  test("Given balance 0.1, When job delta 0.2, Then amount 0.3 (rounded to cents)", async () => {
+    const adapter = new InMemoryStorageAdapter();
+    await seedBalance(adapter, 0.1, 0);
+    await processBalanceJob(makeJob(1, 0.2), {
+      storage: adapter,
+      settings: new SettingsStore(),
+      attempts: fakeRecorder([]),
+      sleep: async () => {},
+    });
+
+    assert.strictEqual((await loadBalance(adapter)).amount, 0.3);
+  });
+
   test("Given workerDelayMs 1500, When job runs, Then sleep was called with 1500 before the stream is stored", async () => {
     const adapter = new InMemoryStorageAdapter();
     const settings = new SettingsStore();

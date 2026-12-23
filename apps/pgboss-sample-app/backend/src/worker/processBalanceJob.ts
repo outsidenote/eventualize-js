@@ -13,6 +13,9 @@ export type BalanceJobDeps = {
   sleep: (ms: number) => Promise<void>;
 };
 
+/** Rounds to cents, so float sums do not drift (0.1 + 0.2 is 0.3, not 0.30000000000000004). */
+const toCents = (x: number): number => Math.round(x * 100) / 100;
+
 /** Turns one FundsChanged job into a BalanceCalculated event on the account-balance stream. */
 export async function processBalanceJob(
   job: BalanceJob,
@@ -37,7 +40,7 @@ export async function processBalanceJob(
     const prev = stream.views.Balance;
     if (data.offset > prev.lastSourceOffset) {
       stream.appendEventBalanceCalculated({
-        amount: prev.amount + data.payload.delta,
+        amount: toCents(prev.amount + data.payload.delta),
         delta: data.payload.delta,
         currency: "USD",
         sourceOffset: data.offset,

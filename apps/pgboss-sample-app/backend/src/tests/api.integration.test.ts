@@ -79,6 +79,7 @@ describe("pgboss-sample API on Postgres", { skip: !enabled, timeout: 300_000 }, 
   let pool: pg.Pool;
   let boss: PgBoss;
   let prisma: PrismaClient;
+  let storage: EvDbPostgresStorageAdapter;
   let server: Server;
   let base: string;
   const settings = new SettingsStore();
@@ -121,7 +122,7 @@ describe("pgboss-sample API on Postgres", { skip: !enabled, timeout: 300_000 }, 
     await boss.start();
     await ensureAttemptTable(pool);
     prisma = EvDbPostgresPrismaClientFactory.create(uri);
-    const storage = new EvDbPostgresStorageAdapter(prisma, {
+    storage = new EvDbPostgresStorageAdapter(prisma, {
       messageSink: EvDbPgBossMessageSink.create(boss, [FundsQueues]),
     });
     settings.update({ workerDelayMs: 0 });
@@ -131,7 +132,7 @@ describe("pgboss-sample API on Postgres", { skip: !enabled, timeout: 300_000 }, 
       attempts: new PgAttemptRecorder(pool),
       sleep: (ms) => sleep(ms),
       pollingIntervalSeconds: 0.5,
-      process: (job, deps) => processImpl(job, deps),
+      handler: (job, deps) => processImpl(job, deps),
     });
     // First use of Prisma and the app modules is slow on a cold start. Pay it here, not in a test.
     await PgBossFundsStreamFactory.get("warmup", storage, storage);
@@ -292,6 +293,29 @@ describe("pgboss-sample API on Postgres", { skip: !enabled, timeout: 300_000 }, 
       processImpl = processBalanceJob;
     }
 
+    // A retry that changes no row (the job left `failed` after the read) is a 409, not a success.
+    const noopApp = createApp({
+      storage,
+      pool,
+      boss: { retry: async (_name, id) => ({ jobs: [id].flat(), requested: 1, affected: 0 }) },
+      settings,
+    }).listen(0);
+    try {
+      await once(noopApp, "listening");
+      const noopAddress = noopApp.address();
+      if (noopAddress === null || typeof noopAddress === "string") throw new Error("no port");
+      const noop = await fetch(
+        `http://127.0.0.1:${noopAddress.port}/api/jobs/${failedJobId}/retry`,
+        { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+      );
+      assert.strictEqual(noop.status, 409);
+    } finally {
+      noopApp.closeAllConnections();
+      const closed = once(noopApp, "close");
+      noopApp.close();
+      await closed;
+    }
+
     const retry = await post(`/api/jobs/${failedJobId}/retry`, "{}");
     assert.strictEqual(retry.status, 200);
 
@@ -304,10 +328,12 @@ describe("pgboss-sample API on Postgres", { skip: !enabled, timeout: 300_000 }, 
     );
   });
 
-  test("Given a completed job, When POST /api/jobs/:id/retry, Then 409", async () => {
-    const [job] = await waitFor(() => jobsInState("acc-bal", "completed", 1), 10_000, "completed");
+  test("Given a completed job, When POST /api/jobs/:id/retry, Then 409 and the job is unchanged", async () => {
+    const before = await waitFor(() => jobsInState("acc-bal", "completed", 1), 10_000, "completed");
+    const [job] = before;
 
     assert.strictEqual((await post(`/api/jobs/${job.id}/retry`, "{}")).status, 409);
+    assert.deepStrictEqual(await readJobRows(pool, "acc-bal"), before);
     assert.strictEqual(
       (await post("/api/jobs/00000000-0000-4000-8000-000000000000/retry", "{}")).status,
       404,

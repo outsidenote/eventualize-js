@@ -26,6 +26,7 @@ type Draft = {
   readonly balanceOffset: number | null;
   readonly jobId: string | null;
   readonly attempt: number | null;
+  readonly sourceOffset: number | null;
 };
 
 const shortId = (id: string): string => id.slice(0, 8);
@@ -69,6 +70,7 @@ function eventDrafts(events: EventRow[], fundsTimes: Map<number, number>): Draft
       balanceOffset: isFunds ? null : ev.offset,
       jobId: null,
       attempt: null,
+      sourceOffset: !isFunds && "sourceOffset" in ev.payload ? ev.payload.sourceOffset : null,
     };
   });
 }
@@ -86,6 +88,7 @@ function jobDrafts(jobs: JobRow[], fundsTimes: Map<number, number>): Draft[] {
     balanceOffset: null,
     jobId: job.id,
     attempt: null,
+    sourceOffset: job.sourceOffset,
   }));
 }
 
@@ -94,7 +97,11 @@ function endedLabel(a: AttemptRow): string {
   return a.error === null ? base : `${base}: ${a.error}`;
 }
 
-function attemptDrafts(attempts: AttemptRow[], jobSortTimes: Map<string, number>): Draft[] {
+function attemptDrafts(
+  attempts: AttemptRow[],
+  jobSortTimes: Map<string, number>,
+  jobSources: Map<string, number>,
+): Draft[] {
   const drafts: Draft[] = [];
   const attemptDraft = (
     a: AttemptRow,
@@ -112,6 +119,7 @@ function attemptDrafts(attempts: AttemptRow[], jobSortTimes: Map<string, number>
     balanceOffset: null,
     jobId: a.jobId,
     attempt: a.attempt,
+    sourceOffset: jobSources.get(a.jobId) ?? null,
   });
   for (const a of attempts) {
     drafts.push(attemptDraft(a, "started", a.startedAt, `attempt #${a.attempt} started`));
@@ -140,10 +148,11 @@ export function buildTimeline(
   const jobItems = jobDrafts(jobs, fundsTimes);
   const jobSortTimes = new Map<string, number>();
   for (const d of jobItems) if (d.jobId !== null) jobSortTimes.set(d.jobId, d.sortMs);
+  const jobSources = new Map(jobs.map((j) => [j.id, j.sourceOffset]));
   const drafts = [
     ...eventDrafts(events, fundsTimes),
     ...jobItems,
-    ...attemptDrafts(attempts, jobSortTimes),
+    ...attemptDrafts(attempts, jobSortTimes, jobSources),
   ].sort(
     (x, y) =>
       x.sortMs - y.sortMs ||
@@ -167,6 +176,7 @@ export function buildTimeline(
       balanceOffset,
       jobId: d.jobId,
       attempt: d.attempt,
+      sourceOffset: d.sourceOffset,
     };
   });
 }
