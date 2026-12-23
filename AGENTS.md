@@ -64,6 +64,7 @@ must keep the lint count. If a count goes up, revert and try another way.
 | `packages/eslint-plugin` | Rule `enforce-stream-factory-module`. |
 | `apps/sample-app` | Sample streams (`PointsStream`, `FundsStream`) **and** the integration test harness (`src/tests/`). |
 | `apps/otel-sample-app`, `apps/e2e/funds`, `apps/playground` | Demos. |
+| `apps/pgboss-sample-app` | Demo of the native pg-boss sink: backend, UI, integration test. Run `pnpm pgboss-sample:dev`. |
 | `docs/` | User docs. Index: [docs/README.md](docs/README.md). |
 | `docs/superpowers/`, `spec/` | Working plans and specs. Historical; they may be stale. |
 

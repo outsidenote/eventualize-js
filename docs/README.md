@@ -21,7 +21,8 @@ Pick the page by what you need right now.
 - [Clone](guides/clone.md): copy a stream into a new one with `clone` (fix or
   redact data, sandbox, migrate event shapes).
 - [Outbox delivery](guides/outbox.md): send outbox messages to pg-boss workers,
-  or to Kafka with Debezium CDC.
+  or to Kafka with Debezium CDC. Demo app:
+  [pg-boss sample app](../apps/pgboss-sample-app/README.md).
 - [OpenTelemetry](guides/opentelemetry.md): export spans, choose which spans to
   produce, add custom spans, carry trace context through a queue.
 

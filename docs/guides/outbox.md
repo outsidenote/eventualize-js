@@ -270,7 +270,8 @@ EvDbPgBossMessageSink.create(boss, [FundsQueues], { outboxChannels: ["risk"] });
 - **pg-boss 12.38.** The sink was tested with pg-boss 12.38.
 
 A real app: [`apps/e2e/funds`](../../apps/e2e/funds) (`src/server.ts` and
-`slices/AccountLeaderboard/pgboss`). See also
+`slices/AccountLeaderboard/pgboss`). A local demo with a live log and timeline:
+[`apps/pgboss-sample-app`](../../apps/pgboss-sample-app). See also
 [ADR 0006](../adr/0006-native-pgboss-sink.md).
 
 ---
