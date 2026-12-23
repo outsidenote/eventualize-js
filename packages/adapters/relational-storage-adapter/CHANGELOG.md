@@ -1,5 +1,11 @@
 # @eventualize/relational-storage-adapter
 
+## 9.1.0
+
+### Minor Changes
+
+- a0d41ff: Add the `EvDbPrismaMessageSink` extension point. A subclass can write messages inside the `store()` transaction. Without a sink, nothing changes.
+
 ## 9.0.0
 
 All `@eventualize/*` packages now share one version. Versions 7.x and 8.x were skipped to align with `@eventualize/dynamodb-storage-adapter`.
