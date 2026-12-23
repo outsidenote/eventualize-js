@@ -10,7 +10,8 @@ Import each module by its deep path (for example `@eventualize/core/factories/St
 - [Getting started](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/docs/getting-started.md): tutorial on PostgreSQL, from tables to outbox messages
 - [Concepts](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/docs/concepts.md): streams, events, views, snapshots, outbox, concurrency
 - [Storage adapters](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/docs/guides/storage-adapters.md): adapter setup, table creation, `snapshot_v2` rows and migration (`copySnapshotsToV2`, copy scripts), adapter interface contract
-- [Outbox delivery](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/docs/guides/outbox.md): deliver outbox rows with a pg-boss trigger or Debezium CDC to Kafka; recommended: one queue/topic per channel, per-stream order
+- [Outbox delivery](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/docs/guides/outbox.md): native pg-boss sink (Postgres), or deliver outbox rows with a pg-boss trigger or Debezium CDC to Kafka; recommended: one queue/topic per channel, per-stream order
+- [pg-boss sample app](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/apps/pgboss-sample-app/README.md): local demo of the native pg-boss sink with a live log and timeline
 - [Replay](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/docs/guides/replay.md): `goToOffset` read-only stream at a past offset, `forward`, errors
 - [Snapshots](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/docs/guides/snapshots.md): per-view snapshot strategy in `withView`, `offsetGap`, `durationGapMs`, `onEvent`, `when`; full and pointer rows; `changeDetection("always" | "trusted")`
 - [Immutable view state](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/docs/guides/immutable-state.md): `DeepReadonly` view state, safe tsconfig/ESLint setup, remaining holes, best practices, a block for a consumer's AGENTS.md/CLAUDE.md
@@ -22,7 +23,8 @@ Import each module by its deep path (for example `@eventualize/core/factories/St
 - [@eventualize/core](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/packages/core/README.md): builder, streams, views, replay, clone, OTel helpers
 - [@eventualize/types](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/packages/types/README.md): events, messages, cursors, adapter interfaces
 - [@eventualize/relational-storage-adapter](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/packages/adapters/relational-storage-adapter/README.md): Prisma adapter for SQL
-- [@eventualize/postgres-storage-adapter](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/packages/adapters/postgres-storage-adapter/README.md): PostgreSQL client factory
+- [@eventualize/postgres-storage-adapter](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/packages/adapters/postgres-storage-adapter/README.md): PostgreSQL client factory, `EvDbPostgresStorageAdapter` with `messageSink`
+- [@eventualize/postgres-pgboss](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/packages/adapters/postgres-pgboss/README.md): native pg-boss sink: jobs written in the `store()` transaction, typed queue map
 - [@eventualize/mysql-storage-adapter](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/packages/adapters/mysql-storage-adapter/README.md): MySQL / MariaDB client factory
 - [@eventualize/dynamodb-storage-adapter](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/packages/adapters/dynamodb-storage-adapter/README.md): DynamoDB adapter
 - [@eventualize/eslint-plugin](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/packages/eslint-plugin/README.md): stream factory module lint rule
@@ -41,4 +43,5 @@ Import each module by its deep path (for example `@eventualize/core/factories/St
 - [ADR 0003](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/docs/adr/0003-per-view-snapshot-strategy.md): why each view chooses when to store a snapshot, and how the rules combine
 - [ADR 0004](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/docs/adr/0004-peer-ranges-stop-at-next-major.md): why peer dependency ranges stop at the next major
 - [ADR 0005](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/docs/adr/0005-snapshot-pointer-rows.md): why snapshots use pointer rows in `snapshot_v2`, and the two change-detection modes
+- [ADR 0006](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/docs/adr/0006-native-pgboss-sink.md): why the Postgres adapter writes pg-boss jobs through a message sink
 - [OpenTelemetry API design](https://raw.githubusercontent.com/outsidenote/eventualize-js/main/docs/design/otel-api-design.md)

@@ -1,0 +1,37 @@
+{
+  "name": "pgboss-sample-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "pg-boss sample backend: funds commands, a balance worker and the account-balance stream",
+  "type": "module",
+  "main": "./dist/server.js",
+  "scripts": {
+    "build": "tsc --build",
+    "clean": "rimraf dist tsconfig.tsbuildinfo",
+    "start": "node dist/server.js",
+    "dev": "node --watch --import tsx src/server.ts",
+    "test": "node --import tsx --test 'src/**/*.test.ts'"
+  },
+  "dependencies": {
+    "@eventualize/core": "workspace:^",
+    "@eventualize/postgres-pgboss": "workspace:^",
+    "@eventualize/postgres-storage-adapter": "workspace:^",
+    "@eventualize/relational-storage-adapter": "workspace:^",
+    "@eventualize/types": "workspace:^",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "express": "^4.22.3",
+    "pg": "^8.23.1",
+    "pg-boss": "^12.38.0"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.2",
+    "@types/pg": "^8.23.1",
+    "rimraf": "^6.1.3",
+    "testcontainers": "^12.2.1",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3"
+  }
+}

@@ -7,7 +7,7 @@ export const leaderboardAsyncApi: AsyncApiFragment = {
       address: LEADERBOARD_QUEUE,
       title: "Leaderboard update queue (pg-boss)",
       description:
-        "Each row in funds_outbox of message_type=FundsChanged triggers a pg-boss job on this queue. The leaderboard worker consumes and upserts the account_leaderboard row.",
+        "The EvDb pg-boss sink inserts one job on this queue per FundsChanged message, in the same transaction as the store() call. The leaderboard worker consumes and upserts the account_leaderboard row.",
       messages: { LeaderboardUpdateJob: { $ref: "#/components/messages/LeaderboardUpdateJob" } },
       bindings: {
         "x-pgboss": { queue: LEADERBOARD_QUEUE },
@@ -30,12 +30,13 @@ export const leaderboardAsyncApi: AsyncApiFragment = {
         contentType: "application/json",
         payload: {
           type: "object",
-          required: ["metadata", "payload"],
+          required: ["messageId", "streamId", "payload"],
           properties: {
-            metadata: {
-              type: "object",
-              properties: { outboxId: { type: "string" } },
-            },
+            messageId: { type: "string" },
+            streamType: { type: "string" },
+            streamId: { type: "string" },
+            offset: { type: "number" },
+            messageType: { type: "string" },
             payload: {
               type: "object",
               properties: {

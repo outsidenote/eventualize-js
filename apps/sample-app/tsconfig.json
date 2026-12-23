@@ -19,6 +19,9 @@
       "path": "../../packages/adapters/postgres-storage-adapter"
     },
     {
+      "path": "../../packages/adapters/postgres-pgboss"
+    },
+    {
       "path": "../../packages/adapters/mysql-storage-adapter"
     },
     {

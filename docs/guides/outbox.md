@@ -12,6 +12,11 @@ two ways to deliver them:
 | Order | Per stream (`key_strict_fifo` queue) | Per stream (Kafka key = stream id) |
 | Good for | Background work in your own services | Many consumers, other teams, other languages |
 
+On PostgreSQL, a third way skips the outbox: the
+[native pg-boss sink](#native-pg-boss-sink-postgres) writes jobs in the `store()`
+transaction. Option A is for setups without the sink. Option B (Debezium) reads the
+`outbox` table, so it also works next to the sink: see `outboxChannels`.
+
 Both are PostgreSQL only. Both were tested with the code on this page:
 PostgreSQL 18, pg-boss 12.38, Debezium Connect 3.1, Kafka 7.8 (Confluent),
 kafkajs 2.2.
@@ -56,6 +61,218 @@ Why:
 
 Use one queue per message type only when the types are fully independent and
 need different queue settings.
+
+---
+
+## Native pg-boss sink (Postgres)
+
+With the Postgres adapter, `store()` can write pg-boss jobs itself. It does this in
+the same transaction as the events. Both commit or both roll back. There is no
+outbox row, no trigger and no relay. Use [Option A](#option-a-pg-boss-job-queue-in-postgresql)
+only when you cannot use the sink.
+
+The sink lives in
+[`@eventualize/postgres-pgboss`](../../packages/adapters/postgres-pgboss). Only that
+package depends on `pg-boss`. `@eventualize/core` and `@eventualize/types` do not change.
+
+The example is a bank account. Each deposit and each withdrawal sends a job to the
+`funds` queue. The worker handles one account's jobs in order.
+
+### 1. Install
+
+```bash
+pnpm add @eventualize/postgres-pgboss @eventualize/postgres-storage-adapter @eventualize/relational-storage-adapter pg-boss
+```
+
+### 2. Define the queues
+
+The key is the queue name. It is also the message channel.
+
+```ts
+// FundsStream/FundsQueues.ts
+import { EvDbPgBossQueues } from "@eventualize/postgres-pgboss/EvDbPgBossQueues";
+
+export const FundsQueues = EvDbPgBossQueues.define({
+  funds: { policy: "key_strict_fifo", retryLimit: 3, orderBy: "stream" },
+});
+```
+
+The value is a pg-boss queue config plus `orderBy`. `orderBy` is not a pg-boss
+option. The sink never passes it to pg-boss.
+
+### 3. Send messages from the stream factory
+
+`FundsQueues.createFromMetadata(metadata, messageType, payload, queue)` takes the
+same arguments as `EvDbMessage.createFromMetadata`. `queue` is typed as the keys of
+the map, so a wrong queue name is a compile error.
+
+```ts
+// FundsStream/FundsStreamFactory.ts
+import { StreamFactoryBuilder } from "@eventualize/core/factories/StreamFactoryBuilder";
+import { FundsQueues } from "./FundsQueues.js";
+import type { FundsDeposited } from "./FundsEvents/FundsDeposited.js";
+import type { FundsWithdrawal } from "./FundsEvents/FundsWithdrawal.js";
+
+const FundsStreamFactory = new StreamFactoryBuilder("funds-stream")
+  .withEvent("FundsDeposited").asType<FundsDeposited>()
+  .withEvent("FundsWithdrawal").asType<FundsWithdrawal>()
+  .withView("balance", 0, {
+    FundsDeposited: (state, e) => state + e.amount,
+    FundsWithdrawal: (state, e) => state - e.amount,
+  })
+  .withMessages("FundsDeposited", (e, views, metadata) => [
+    FundsQueues.createFromMetadata(metadata, "Deposit", {
+      depositAmount: e.amount,
+      currency: e.Currency,
+      balanceAfter: views.balance,
+    }, "funds"),
+  ])
+  .withMessages("FundsWithdrawal", (e, views, metadata) => [
+    FundsQueues.createFromMetadata(metadata, "Withdraw", {
+      withdrawAmount: e.amount,
+      currency: e.Currency,
+      balanceAfter: views.balance,
+    }, "funds"),
+  ])
+  .build();
+
+export default FundsStreamFactory;
+export type FundsStreamType = typeof FundsStreamFactory.StreamType;
+```
+
+This factory is now meant for the Postgres adapter, because it imports the queue map.
+
+### 4. Wire the adapter
+
+```ts
+// infrastructure/storage.ts
+import { PgBoss } from "pg-boss";
+import EvDbPostgresPrismaClientFactory from "@eventualize/postgres-storage-adapter/EvDbPostgresPrismaClientFactory";
+import EvDbPostgresStorageAdapter from "@eventualize/postgres-storage-adapter/EvDbPostgresStorageAdapter";
+import { EvDbPgBossMessageSink } from "@eventualize/postgres-pgboss/EvDbPgBossMessageSink";
+import { FundsQueues } from "../FundsStream/FundsQueues.js";
+
+const url = process.env.POSTGRES_CONNECTION!;
+
+export const boss = new PgBoss(url);
+await boss.start();
+await FundsQueues.ensure(boss); // creates "funds" if missing
+
+export const storage = new EvDbPostgresStorageAdapter(EvDbPostgresPrismaClientFactory.create(url), {
+  messageSink: EvDbPgBossMessageSink.create(boss, [FundsQueues]),
+});
+```
+
+Commands do not change. Get the stream, append, store:
+
+```ts
+// commands/deposit.ts
+import FundsStreamFactory from "../FundsStream/FundsStreamFactory.js";
+import { storage } from "../infrastructure/storage.js";
+
+export async function deposit(accountId: string, amount: number, currency: string) {
+  const stream = await FundsStreamFactory.get(accountId, storage, storage);
+  stream.appendEventFundsDeposited({ amount, Currency: currency });
+  await stream.store(); // one transaction: event row + "Deposit" job on "funds"
+}
+```
+
+### 5. Write the worker
+
+The worker uses the pg-boss API. `EvDbPgBossJobData<TType, TPayload>` types `job.data`.
+
+```ts
+// workers/funds-worker.ts
+import type { EvDbPgBossJobData } from "@eventualize/postgres-pgboss/EvDbPgBossJobData";
+import { boss } from "../infrastructure/storage.js";
+
+// Your own side effect. This stub stands in for it.
+const ledger = {
+  credit: async (accountId: string, amount: number, currency: string): Promise<void> => {
+    console.log("credit", accountId, amount, currency);
+  },
+  debit: async (accountId: string, amount: number, currency: string): Promise<void> => {
+    console.log("debit", accountId, amount, currency);
+  },
+};
+
+type FundsJob =
+  | EvDbPgBossJobData<"Deposit", { depositAmount: number; currency: string; balanceAfter: number }>
+  | EvDbPgBossJobData<"Withdraw", { withdrawAmount: number; currency: string; balanceAfter: number }>;
+
+await boss.work<FundsJob>("funds", { localConcurrency: 4 }, async ([job]) => {
+  const msg = job.data; // msg.streamId is the account id
+  switch (msg.messageType) {
+    case "Deposit":
+      await ledger.credit(msg.streamId, msg.payload.depositAmount, msg.payload.currency);
+      break;
+    case "Withdraw":
+      await ledger.debit(msg.streamId, msg.payload.withdrawAmount, msg.payload.currency);
+      break;
+  }
+});
+```
+
+`job.data` has `messageId`, `streamType`, `streamId`, `offset`, `eventType`,
+`channel`, `messageType`, `traceparent?`, `tracestate?`, `capturedAt` (ISO string),
+`capturedBy` and `payload`. The pg-boss job `id` is a separate UUIDv7. The span-link
+helper from [Tracing in the consumer](#tracing-in-the-consumer-span-links) works on
+`job.data` unchanged.
+
+### Sink options
+
+`EvDbPgBossMessageSink.create(boss, queueMaps, options?)` takes several queue maps.
+Two maps with the same queue name make `create` throw.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `outboxChannels` | none | Channels that also go to the `outbox` table. Use it for Debezium and Kafka. |
+| `alsoWriteOutbox` | `false` | Write an outbox row for every message, not only for `outboxChannels`. |
+
+A channel can be a queue, an outbox channel, or both. A channel in both gets a job
+and an outbox row. A message whose channel is in neither fails `store()` with
+`EvDbPgBossUnroutedChannelError`, and nothing is written.
+
+```ts
+EvDbPgBossMessageSink.create(boss, [FundsQueues], { outboxChannels: ["risk"] });
+```
+
+### How the order is kept
+
+- `orderBy: "stream"` sets the job `singletonKey` to `<streamType>:<streamId>`. On a
+  `key_strict_fifo` queue, each key has one job at a time. The type allows it only
+  on `key_strict_fifo` and `standard` queues. It is the default there.
+- The sink gives each job a UUIDv7 `id`, in append order. On `key_strict_fifo`
+  queues this orders the jobs of one `store()`, which all share one `created_on`.
+  On `standard` queues the ids do not guarantee processing order.
+- The pg-boss fetch option `orderByCreatedOn` is deprecated and ignored in pg-boss
+  12.38: the fetch sort is always on. It has no effect, so you need not set it.
+  Use `orderBy: "stream"` on a `key_strict_fifo` queue for per-stream order.
+
+### Things to know
+
+- **One transaction.** With a sink, `store()` uses a Prisma interactive transaction.
+  It holds one connection until it ends. Prisma's default timeout for it is 5
+  seconds. To raise it, pass `transactionOptions: { timeout: 15000 }` to the
+  `PrismaClient` constructor. `EvDbPostgresPrismaClientFactory.create` does not set it.
+- **Failed insert.** If a job insert fails, the surrounding transaction rolls back
+  the events and the earlier jobs of the same `store()`.
+- **Silent drop is an error.** pg-boss ignores a job on a conflict. If it inserts
+  fewer jobs than the sink sent, `store()` throws `EvDbPgBossJobNotInsertedError`.
+- **Missing queue.** Call `ensure(boss)` at startup. If a queue is missing at insert
+  time, `store()` fails. pg-boss caches queues, so this shows only on a cache miss.
+  A queue that you delete while the app runs is not caught by this cache check.
+  pg-boss has a foreign key from the job to the queue, so it should reject the insert
+  (at commit, if the key is deferred). Then `store()` fails and rolls back. Do not
+  delete live queues.
+- **A failed job stops its stream** on `key_strict_fifo`, as in Option A.
+- **No sink, no change.** Without `messageSink`, `store()` writes the outbox as before.
+- **pg-boss 12.38.** The sink was tested with pg-boss 12.38.
+
+A real app: [`apps/e2e/funds`](../../apps/e2e/funds) (`src/server.ts` and
+`slices/AccountLeaderboard/pgboss`). A local demo with a live log and timeline:
+[`apps/pgboss-sample-app`](../../apps/pgboss-sample-app). See also
+[ADR 0006](../adr/0006-native-pgboss-sink.md).
 
 ---
 

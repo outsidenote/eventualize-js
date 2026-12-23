@@ -54,6 +54,13 @@ jobs:
       - name: Run unit tests
         run: pnpm run test:unit
 
+      - name: Run pgboss-sample backend unit tests
+        # The app's integration test skips itself without TEST_CONTAINER.
+        run: pnpm --filter pgboss-sample-backend test
+
+      - name: Run pgboss-sample frontend tests
+        run: pnpm --filter pgboss-sample-frontend test
+
   test-integration:
     runs-on: ubuntu-latest
     needs: build
@@ -83,3 +90,9 @@ jobs:
 
       - name: Run integration tests (${{ matrix.database }})
         run: pnpm run test:${{ matrix.database }}
+
+      - name: Run pgboss-sample integration test
+        if: matrix.database == 'postgres'
+        env:
+          TEST_CONTAINER: 'true'
+        run: node --import tsx --test apps/pgboss-sample-app/backend/src/tests/api.integration.test.ts
