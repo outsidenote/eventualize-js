@@ -23,7 +23,7 @@ export function LogPanel({ log, hover, onHover, onError }: Props) {
   return (
     <ul className="log">
       {log.items.map((item) => {
-        const source = sourceOffsetOf(item, log.jobs);
+        const source = sourceOffsetOf(item);
         const job = jobOf(item);
         const linked = hover !== null && source === hover;
         return (

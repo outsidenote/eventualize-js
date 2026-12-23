@@ -100,6 +100,7 @@ export function decodeTimelineItem(x: unknown): TimelineItem {
     balanceOffset: numOrNull(v, "balanceOffset"),
     jobId: strOrNull(v, "jobId"),
     attempt: numOrNull(v, "attempt"),
+    sourceOffset: numOrNull(v, "sourceOffset"),
   };
 }
 

@@ -12,6 +12,8 @@ export type TimelineItem = {
   balanceOffset: number | null;
   jobId: string | null;
   attempt: number | null;
+  /** Funds offset this item comes from: set for balance, jobCreated and attempt items; `null` for funds. */
+  sourceOffset: number | null;
 };
 
 export type PgBossJobState = "created" | "retry" | "active" | "completed" | "cancelled" | "failed";

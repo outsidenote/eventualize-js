@@ -70,6 +70,7 @@ export function App() {
             <p className="dim">Pick or create an account.</p>
           ) : (
             <TimeTravelPanel
+              key={selected}
               accountId={selected}
               hover={hover}
               onHover={setHover}
