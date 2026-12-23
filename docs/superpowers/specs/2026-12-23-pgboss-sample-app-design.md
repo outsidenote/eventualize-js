@@ -1,7 +1,7 @@
 # pg-boss sample app: design
 
 Date: 2026-12-23
-Status: draft, waiting for approval
+Status: approved
 Feature it shows: the native pg-boss sink (`@eventualize/postgres-pgboss`, PR #56)
 
 ## Why
@@ -211,6 +211,8 @@ UI: ◀ ▶ buttons, a slider, and "jump to newest". Three columns: funds, job, 
 | GET | `/api/accounts/:id/log?limit=200` |
 | GET | `/api/accounts/:id/timeline`, `/api/accounts/:id/timeline/:seq` |
 | GET, PUT | `/api/settings`: `{ workerDelayMs, failNextJob }` |
+
+The "Builder-check answers" below and the app README supersede this table (`currency?`, `/timeline/:seq` and `jobState?` are stale).
 
 The worker runs in the backend process.
 

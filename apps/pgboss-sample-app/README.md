@@ -1,6 +1,7 @@
 # pg-boss Sample App
 
-A local demo of the [native pg-boss sink](../../docs/guides/outbox.md#native-pg-boss-sink-postgres).
+A local demo of the [native pg-boss sink](../../docs/guides/outbox.md#native-pg-boss-sink-postgres)
+(design: [ADR 0006](../../docs/adr/0006-native-pgboss-sink.md)).
 A deposit or withdraw stores a funds event and a pg-boss job in one `store()`
 transaction. A worker takes the job, calculates the balance into a separate
 `account-balance` stream, and records each attempt in `pgboss_sample.job_attempt`.
@@ -38,8 +39,14 @@ Settings live in memory in the backend.
 
 ## API
 
-The backend listens on port 3100. Errors return JSON: 400 for bad input, 404 for
-an unknown id, 409 for a conflict.
+The backend listens on port 3100. Errors return JSON `{ error }`: 400 for bad
+input, 404 for an unknown id, 409 for a conflict, 500 `{ error: "internal error" }`
+for anything else (the details go to the server log).
+
+Input rules:
+
+- Account id (`:id` in `/api/accounts/:id/...`): matches `^[a-zA-Z0-9_-]{1,64}$`.
+- `amount`: a finite number, greater than 0, at most 1e12, with at most 2 decimals.
 
 | Route | What |
 |-------|------|
@@ -52,13 +59,19 @@ an unknown id, 409 for a conflict.
 | `GET /api/accounts/:id/timeline` | `{ items }`: the step-by-step timeline |
 | `GET /api/accounts/:id/timeline/:key` | Detail of one step |
 | `GET /api/settings` | Current settings |
-| `PUT /api/settings` | Update `workerDelayMs` and/or `failNextJob`. Returns the new settings |
-| `POST /api/jobs/:id/retry` | Retry a failed job. 400 if `:id` is not a UUID, 404 if the job is unknown, 409 if the job is not `failed` |
+| `PUT /api/settings` | Update `workerDelayMs` and/or `failNextJob`. Returns the new settings. 400 if `workerDelayMs` is outside 0 to 5000 |
+| `POST /api/jobs/:id/retry` | Retry a failed job. 400 if `:id` is not a UUID, 404 if the job is unknown, 409 if the job is not `failed` (also when it left `failed` before pg-boss retried it) |
 
 ## The queue
 
 Queue `event.FundsChanged.CalculateBalance` uses `key_strict_fifo`,
-`retryLimit: 3` and `orderBy: "stream"`.
+`retryLimit: 3`, `expireInSeconds: 60` and `orderBy: "stream"`. The worker runs
+up to 4 jobs at once, so different accounts run in parallel. Jobs of one account
+still run one at a time, in order.
+
+The app creates the queue only when it does not exist. If you ran an older
+version of the app, the queue keeps its old options; drop the database (or the
+queue) to get `expireInSeconds: 60`.
 
 A job that ends `failed` blocks that account. On `key_strict_fifo`, the pg-boss
 12.38 unique index on `(name, singleton_key)` also covers the `failed` state.
@@ -73,8 +86,14 @@ attempt number, account, source offset, start and end times, outcome and error.
 The app creates the table on start. It is not a Prisma migration.
 
 These writes are not in the balance `store()` transaction. The table is a demo
-trace, not business state. If the process stops mid-attempt, the row has no end
-time, and the UI shows the attempt as interrupted.
+trace, not business state.
+
+If the process is killed mid-attempt, the row has no end time and the job stays
+`active`. The account is blocked until the job expires: 60 seconds after the
+attempt started, plus up to one pg-boss supervise pass (every 60 seconds by
+default), so about 1 to 2 minutes. Then pg-boss moves the job to `retry` and a
+worker runs the next attempt. From then on, the UI shows the open attempt as
+interrupted. Until then, the open attempt shows as started, with no end.
 
 ## Timeline order
 
