@@ -1,0 +1,54 @@
+import AccountBalanceStreamFactory from "../domain/AccountBalanceStreamFactory.js";
+import type { FundsChangedJobData } from "../domain/FundsQueues.js";
+import type { SettingsStore } from "../settings.js";
+import type { SampleStorage } from "../storage.js";
+import type { AttemptOutcome, AttemptRecorder } from "./AttemptRecorder.js";
+
+export type BalanceJob = { id: string; retryCount: number; data: FundsChangedJobData };
+
+export type BalanceJobDeps = {
+  storage: SampleStorage;
+  settings: SettingsStore;
+  attempts: AttemptRecorder;
+  sleep: (ms: number) => Promise<void>;
+};
+
+/** Turns one FundsChanged job into a BalanceCalculated event on the account-balance stream. */
+export async function processBalanceJob(
+  job: BalanceJob,
+  deps: BalanceJobDeps,
+): Promise<AttemptOutcome> {
+  const { storage, settings, attempts, sleep } = deps;
+  const { data } = job;
+  const attempt = job.retryCount + 1;
+  await attempts.start({
+    jobId: job.id,
+    attempt,
+    accountId: data.payload.accountId,
+    sourceOffset: data.offset,
+  });
+  try {
+    await sleep(settings.get().workerDelayMs);
+    if (settings.takeFailNext()) {
+      throw new Error("forced failure (fail next job)");
+    }
+    const stream = await AccountBalanceStreamFactory.get(data.payload.accountId, storage, storage);
+    const prev = stream.views.Balance;
+    let outcome: AttemptOutcome = "skipped";
+    if (data.offset > prev.lastSourceOffset) {
+      stream.appendEventBalanceCalculated({
+        amount: prev.amount + data.payload.delta,
+        delta: data.payload.delta,
+        currency: "USD",
+        sourceOffset: data.offset,
+      });
+      await stream.store();
+      outcome = "succeeded";
+    }
+    await attempts.end(job.id, attempt, outcome);
+    return outcome;
+  } catch (err) {
+    await attempts.end(job.id, attempt, "failed", err instanceof Error ? err.message : String(err));
+    throw err;
+  }
+}
