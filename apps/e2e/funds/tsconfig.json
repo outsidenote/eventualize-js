@@ -13,7 +13,8 @@
     { "path": "../../../packages/types" },
     { "path": "../../../packages/core" },
     { "path": "../../../packages/adapters/relational-storage-adapter" },
-    { "path": "../../../packages/adapters/postgres-storage-adapter" }
+    { "path": "../../../packages/adapters/postgres-storage-adapter" },
+    { "path": "../../../packages/adapters/postgres-pgboss" }
   ],
   "include": ["src/**/*"]
 }

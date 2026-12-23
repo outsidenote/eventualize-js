@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@eventualize/core": "workspace:^",
+    "@eventualize/postgres-pgboss": "workspace:^",
     "@eventualize/postgres-storage-adapter": "workspace:^",
     "@eventualize/relational-storage-adapter": "workspace:^",
     "@eventualize/types": "workspace:^",

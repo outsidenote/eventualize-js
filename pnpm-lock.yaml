@@ -53,6 +53,9 @@ importers:
       '@eventualize/core':
         specifier: workspace:^
         version: link:../../../packages/core
+      '@eventualize/postgres-pgboss':
+        specifier: workspace:^
+        version: link:../../../packages/adapters/postgres-pgboss
       '@eventualize/postgres-storage-adapter':
         specifier: workspace:^
         version: link:../../../packages/adapters/postgres-storage-adapter
@@ -343,6 +346,9 @@ importers:
       '@eventualize/mysql-storage-adapter':
         specifier: workspace:^
         version: link:../../packages/adapters/mysql-storage-adapter
+      '@eventualize/postgres-pgboss':
+        specifier: workspace:^
+        version: link:../../packages/adapters/postgres-pgboss
       '@eventualize/postgres-storage-adapter':
         specifier: workspace:^
         version: link:../../packages/adapters/postgres-storage-adapter
@@ -389,6 +395,9 @@ importers:
       pg:
         specifier: ^8.23.1
         version: 8.23.1
+      pg-boss:
+        specifier: ^12.38.0
+        version: 12.38.0(@opentelemetry/api@1.9.1)
       testcontainers:
         specifier: ^12.2.1
         version: 12.2.1
@@ -430,6 +439,22 @@ importers:
       prisma:
         specifier: 7.10.1
         version: 7.10.1(@types/node@24.19.2)(@types/react-dom@18.3.7(@types/react@18.3.31))(@types/react@18.3.31)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@6.0.3)
+
+  packages/adapters/postgres-pgboss:
+    dependencies:
+      '@eventualize/postgres-storage-adapter':
+        specifier: workspace:^
+        version: link:../postgres-storage-adapter
+      '@eventualize/relational-storage-adapter':
+        specifier: workspace:^
+        version: link:../relational-storage-adapter
+      '@eventualize/types':
+        specifier: workspace:^
+        version: link:../../types
+    devDependencies:
+      pg-boss:
+        specifier: ^12.38.0
+        version: 12.38.0(@opentelemetry/api@1.9.1)
 
   packages/adapters/postgres-storage-adapter:
     dependencies:

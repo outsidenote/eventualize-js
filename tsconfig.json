@@ -36,6 +36,12 @@
       "@eventualize/postgres-storage-adapter/*": [
         "./packages/adapters/postgres-storage-adapter/src/*"
       ],
+      "@eventualize/postgres-pgboss": [
+        "./packages/adapters/postgres-pgboss/src"
+      ],
+      "@eventualize/postgres-pgboss/*": [
+        "./packages/adapters/postgres-pgboss/src/*"
+      ],
       "@eventualize/mysql-storage-adapter": [
         "./packages/adapters/mysql-storage-adapter/src"
       ],
@@ -64,6 +70,9 @@
     },
     {
       "path": "./packages/adapters/postgres-storage-adapter"
+    },
+    {
+      "path": "./packages/adapters/postgres-pgboss"
     },
     {
       "path": "./packages/adapters/mysql-storage-adapter"

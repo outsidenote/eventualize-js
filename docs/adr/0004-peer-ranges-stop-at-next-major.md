@@ -21,6 +21,7 @@ warning, even if our code breaks with it.
   - `@opentelemetry/api`: `^1.7.0` (types, core, relational, dynamodb)
   - `@aws-sdk/client-dynamodb`: `^3.1111.0` (dynamodb)
   - `eslint`: `^9.0.0 || ^10.0.0` (eslint-plugin)
+  - `pg-boss`: `^12.38.0` (postgres-pgboss, added 2026-12-22)
 - **A new major is added on purpose.** When a new major ships, we test it and
   add it to the range with `||`, as the `eslint` range does.
 - **Regular dependencies keep caret ranges** (`@aws-sdk/util-dynamodb`,

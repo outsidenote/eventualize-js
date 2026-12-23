@@ -24,6 +24,7 @@
     "@eventualize/core": "workspace:^",
     "@eventualize/dynamodb-storage-adapter": "workspace:^",
     "@eventualize/mysql-storage-adapter": "workspace:^",
+    "@eventualize/postgres-pgboss": "workspace:^",
     "@eventualize/postgres-storage-adapter": "workspace:^",
     "@eventualize/relational-storage-adapter": "workspace:^",
     "@eventualize/types": "workspace:^",
@@ -41,6 +42,7 @@
     "@types/pg": "^8.23.1",
     "mysql2": "^3.24.6",
     "pg": "^8.23.1",
+    "pg-boss": "^12.38.0",
     "testcontainers": "^12.2.1"
   }
 }

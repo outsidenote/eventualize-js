@@ -5,15 +5,17 @@ import pg from "pg";
 import { PgBoss } from "pg-boss";
 import { createServer } from "node:http";
 import EvDbPostgresPrismaClientFactory from "@eventualize/postgres-storage-adapter/EvDbPostgresPrismaClientFactory";
-import EvDbPrismaStorageAdapter from "@eventualize/relational-storage-adapter/EvDbPrismaStorageAdapter";
+import EvDbPostgresStorageAdapter from "@eventualize/postgres-storage-adapter/EvDbPostgresStorageAdapter";
+import { EvDbPgBossMessageSink } from "@eventualize/postgres-pgboss/EvDbPgBossMessageSink";
 
 import { createDepositHttpHandler } from "#BusinessCapabilities/Funds/slices/DepositFunds/http/index.js";
 import { createWithdrawHttpHandler } from "#BusinessCapabilities/Funds/slices/WithdrawFunds/http/index.js";
 import { createLeaderboardAdapter } from "#BusinessCapabilities/Funds/slices/AccountLeaderboard/adapter.js";
+import { registerLeaderboardWorker } from "#BusinessCapabilities/Funds/slices/AccountLeaderboard/pgboss/index.js";
 import {
-  registerLeaderboardWorker,
+  LeaderboardQueues,
   LEADERBOARD_QUEUE,
-} from "#BusinessCapabilities/Funds/slices/AccountLeaderboard/pgboss/index.js";
+} from "#BusinessCapabilities/Funds/slices/AccountLeaderboard/pgboss/LeaderboardQueues.js";
 import { createLeaderboardHttpHandler } from "#BusinessCapabilities/Funds/slices/AccountLeaderboard/http/index.js";
 import { composeOpenApi, composeAsyncApi } from "#abstractions/catalog/composeSpecs.js";
 import { depositFundsOpenApi } from "#BusinessCapabilities/Funds/slices/DepositFunds/openapi.js";
@@ -28,53 +30,28 @@ const config = {
   port: Number(process.env.PORT ?? 3014),
 };
 
-// Installs the outbox → pg-boss trigger. Must be called AFTER boss.start()
-// so the pgboss schema exists.
-async function installOutboxTrigger(pool: pg.Pool): Promise<void> {
-  const client = await pool.connect();
-  try {
-    await client.query(`
-      CREATE OR REPLACE FUNCTION insert_leaderboard_pgboss_job()
-      RETURNS TRIGGER AS $$
-      BEGIN
-        IF NEW.message_type = 'FundsChanged' THEN
-          INSERT INTO pgboss.job (name, data, priority)
-          VALUES (
-            '${LEADERBOARD_QUEUE}',
-            jsonb_build_object(
-              'metadata', jsonb_build_object('outboxId', NEW.id::text),
-              'payload',  NEW.payload::jsonb
-            ),
-            0
-          );
-        END IF;
-        RETURN NEW;
-      END;
-      $$ LANGUAGE plpgsql
-    `);
-    await client.query(`DROP TRIGGER IF EXISTS leaderboard_pgboss_trigger ON outbox`);
-    await client.query(`
-      CREATE TRIGGER leaderboard_pgboss_trigger
-        AFTER INSERT ON outbox
-        FOR EACH ROW
-        EXECUTE FUNCTION insert_leaderboard_pgboss_job()
-    `);
-    console.log("[Startup] outbox → pg-boss trigger installed");
-  } finally {
-    client.release();
-  }
-}
-
 async function main() {
   const storeClient = EvDbPostgresPrismaClientFactory.create(config.postgresConnection);
-  const storageAdapter = new EvDbPrismaStorageAdapter(storeClient, { kind: "postgres" });
   const pool = new pg.Pool({ connectionString: config.postgresConnection });
 
   const boss = new PgBoss(config.postgresConnection);
   await boss.start();
   console.log("[Startup] pg-boss started");
 
-  await installOutboxTrigger(pool);
+  await LeaderboardQueues.ensure(boss);
+
+  // One-time cleanup: older dev databases still have the outbox -> pg-boss trigger.
+  // With it in place, every FundsChanged would create a second leaderboard job,
+  // because the sink now inserts the job in the same transaction as the events.
+  await pool.query(`DROP TRIGGER IF EXISTS leaderboard_pgboss_trigger ON outbox`);
+  await pool.query(`DROP FUNCTION IF EXISTS insert_leaderboard_pgboss_job()`);
+
+  // The channel stays in outboxChannels: Debezium still needs the outbox row for Kafka.
+  const storageAdapter = new EvDbPostgresStorageAdapter(storeClient, {
+    messageSink: EvDbPgBossMessageSink.create(boss, [LeaderboardQueues], {
+      outboxChannels: [LEADERBOARD_QUEUE],
+    }),
+  });
 
   const leaderboardAdapter = createLeaderboardAdapter(pool);
   await registerLeaderboardWorker(boss, leaderboardAdapter);

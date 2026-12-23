@@ -29,6 +29,30 @@ const storage = new EvDbPrismaStorageAdapter(client, { kind: "postgres" });
 
 `create()` without an argument reads the `POSTGRES_CONNECTION` env var.
 
+### Message sink (extension point)
+
+`EvDbPostgresStorageAdapter` takes `constructor(prisma, { messageSink? })`. A
+`messageSink` implements `EvDbPrismaMessageSink` from
+`@eventualize/relational-storage-adapter/EvDbPrismaMessageSink`:
+
+```ts
+interface EvDbPrismaMessageSink {
+  write(
+    tx: EvDbPrismaTransaction,
+    messages: ReadonlyArray<EvDbMessage>,
+  ): Promise<ReadonlyArray<EvDbMessage>>;
+}
+```
+
+`store()` inserts the events, then calls `write` in the same transaction. `write`
+returns the messages the adapter must also write to `outbox`. If `write` throws, the
+transaction rolls back. With a sink, `store()` uses a Prisma interactive transaction
+(Prisma's default timeout is 5 s; raise it with `transactionOptions` on the
+`PrismaClient`). Without a sink, it uses the batch transaction as before.
+
+The ready-made sink is `EvDbPgBossMessageSink` in `@eventualize/postgres-pgboss`. See
+[Native pg-boss sink](outbox.md#native-pg-boss-sink-postgres).
+
 ### Tables
 
 Tables: `events`, `outbox` and `snapshot_v2`. The old `snapshot` table is

@@ -1,27 +1,28 @@
 import type { PgBoss } from "pg-boss";
+import type { EvDbPgBossJobData } from "@eventualize/postgres-pgboss/EvDbPgBossJobData";
 import type { AccountLeaderboardAdapter } from "../adapter.js";
+import { LEADERBOARD_QUEUE } from "./LeaderboardQueues.js";
 
-export const LEADERBOARD_QUEUE = "event.FundsChanged.UpdateAccountLeaderboard";
+export { LEADERBOARD_QUEUE };
 
-interface JobData {
-  metadata: { outboxId: string };
-  payload: {
+type FundsChangedJobData = EvDbPgBossJobData<
+  "FundsChanged",
+  {
     accountId: string;
     currentBalance: number;
     delta: number;
     currency: string;
     transactionId: string;
-  };
-}
+  }
+>;
 
+// The queue is created at startup by LeaderboardQueues.ensure(boss).
 export async function registerLeaderboardWorker(
   boss: PgBoss,
   adapter: AccountLeaderboardAdapter,
 ): Promise<void> {
-  await boss.createQueue(LEADERBOARD_QUEUE);
-
-  await boss.work<JobData>(LEADERBOARD_QUEUE, async ([job]) => {
-    const { payload } = job.data as JobData;
+  await boss.work<FundsChangedJobData>(LEADERBOARD_QUEUE, async ([job]) => {
+    const { payload } = job.data;
     await adapter({
       commandType: "UpdateAccountLeaderboard",
       accountId: payload.accountId,
