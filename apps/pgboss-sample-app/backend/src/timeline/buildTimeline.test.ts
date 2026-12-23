@@ -124,6 +124,40 @@ describe("buildTimeline", () => {
     assert.strictEqual(ended.jobId, "job-1");
     assert.strictEqual(ended.attempt, 1);
   });
+
+  test("Given job createdOn 3 ms before its funds event storedAt, When buildTimeline, Then the funds item comes before jobCreated and jobCreated has fundsOffset >= job.sourceOffset", () => {
+    const items = buildTimeline([funds(0, 10)], [job("job-1", 7, 0)], []);
+    assert.deepStrictEqual(
+      items.map((i) => i.key),
+      ["funds:0", "job:job-1:created"],
+    );
+    const created = byKey(items, "job:job-1:created");
+    assert.ok(created.fundsOffset !== null && created.fundsOffset >= 0);
+    assert.strictEqual(created.at, t(7).toISOString());
+  });
+
+  test("Given an attempt stamped before its job's funds event, When buildTimeline, Then attemptStarted comes after jobCreated", () => {
+    const items = buildTimeline(
+      [funds(0, 10)],
+      [job("job-1", 5, 0)],
+      [attempt("job-1", 1, 6, 8, "succeeded")],
+    );
+    assert.deepStrictEqual(
+      items.map((i) => i.key),
+      ["funds:0", "job:job-1:created", "job:job-1:1:started", "job:job-1:1:ended"],
+    );
+  });
+
+  test("Given any rows, When buildTimeline, Then no jobCreated item has fundsOffset < its job's sourceOffset", () => {
+    const events = [funds(0, 0), funds(1, 10), funds(2, 30)];
+    // Each job is stamped a few ms before its funds event (pg-boss clock vs stored_at).
+    const jobs = [job("j0", -2, 0), job("j1", 7, 1), job("j2", 29, 2)];
+    const items = buildTimeline(events, jobs, []);
+    for (const j of jobs) {
+      const item = byKey(items, `job:${j.id}:created`);
+      assert.ok(item.fundsOffset !== null && item.fundsOffset >= j.sourceOffset, item.key);
+    }
+  });
 });
 
 describe("buildLog", () => {

@@ -16,7 +16,11 @@ type Draft = {
   readonly kind: TimelineKind;
   readonly label: string;
   readonly at: Date;
-  /** Time used for sorting. Equal to `at`, except for a balance event stamped before its source. */
+  /**
+   * Time used for sorting. Equal to `at`, except when a row is stamped before the row it
+   * depends on (clock skew): a balance or job never sorts before its source funds event,
+   * and an attempt never sorts before its job.
+   */
   readonly sortMs: number;
   readonly fundsOffset: number | null;
   readonly balanceOffset: number | null;
@@ -33,11 +37,20 @@ function eventLabel(ev: EventRow): string {
   return `${ev.eventType} ${sign}${p.amount}`;
 }
 
-function eventDrafts(events: EventRow[]): Draft[] {
+/** storedAt (ms) of each funds event, by offset. */
+function fundsTimesByOffset(events: EventRow[]): Map<number, number> {
   const fundsTimes = new Map<number, number>();
   for (const ev of events) {
     if (ev.streamType === "funds-stream") fundsTimes.set(ev.offset, ev.storedAt.getTime());
   }
+  return fundsTimes;
+}
+
+/** `ms`, raised to `floorMs` when that is known and later. */
+const notBefore = (ms: number, floorMs: number | undefined): number =>
+  floorMs === undefined ? ms : Math.max(ms, floorMs);
+
+function eventDrafts(events: EventRow[], fundsTimes: Map<number, number>): Draft[] {
   return events.map((ev): Draft => {
     const isFunds = ev.streamType === "funds-stream";
     const own = ev.storedAt.getTime();
@@ -51,7 +64,7 @@ function eventDrafts(events: EventRow[]): Draft[] {
       kind: isFunds ? "funds" : "balance",
       label: eventLabel(ev),
       at: ev.storedAt,
-      sortMs: sourceMs === undefined ? own : Math.max(own, sourceMs),
+      sortMs: notBefore(own, sourceMs),
       fundsOffset: isFunds ? ev.offset : null,
       balanceOffset: isFunds ? null : ev.offset,
       jobId: null,
@@ -60,13 +73,15 @@ function eventDrafts(events: EventRow[]): Draft[] {
   });
 }
 
-function jobDrafts(jobs: JobRow[]): Draft[] {
+function jobDrafts(jobs: JobRow[], fundsTimes: Map<number, number>): Draft[] {
+  // The job and its funds event are written in one transaction, but pg-boss stamps
+  // `created_on` with its own clock, so it can be a few ms earlier than `stored_at`.
   return jobs.map((job): Draft => ({
     key: `job:${job.id}:created`,
     kind: "jobCreated",
     label: `job ${shortId(job.id)} created (src #${job.sourceOffset})`,
     at: job.createdOn,
-    sortMs: job.createdOn.getTime(),
+    sortMs: notBefore(job.createdOn.getTime(), fundsTimes.get(job.sourceOffset)),
     fundsOffset: null,
     balanceOffset: null,
     jobId: job.id,
@@ -79,7 +94,7 @@ function endedLabel(a: AttemptRow): string {
   return a.error === null ? base : `${base}: ${a.error}`;
 }
 
-function attemptDrafts(attempts: AttemptRow[]): Draft[] {
+function attemptDrafts(attempts: AttemptRow[], jobSortTimes: Map<string, number>): Draft[] {
   const drafts: Draft[] = [];
   const attemptDraft = (
     a: AttemptRow,
@@ -91,7 +106,8 @@ function attemptDrafts(attempts: AttemptRow[]): Draft[] {
     kind: suffix === "started" ? "attemptStarted" : "attemptEnded",
     label,
     at,
-    sortMs: at.getTime(),
+    // An attempt never sorts before its job was created.
+    sortMs: notBefore(at.getTime(), jobSortTimes.get(a.jobId)),
     fundsOffset: null,
     balanceOffset: null,
     jobId: a.jobId,
@@ -120,7 +136,15 @@ export function buildTimeline(
   jobs: JobRow[],
   attempts: AttemptRow[],
 ): TimelineItem[] {
-  const drafts = [...eventDrafts(events), ...jobDrafts(jobs), ...attemptDrafts(attempts)].sort(
+  const fundsTimes = fundsTimesByOffset(events);
+  const jobItems = jobDrafts(jobs, fundsTimes);
+  const jobSortTimes = new Map<string, number>();
+  for (const d of jobItems) if (d.jobId !== null) jobSortTimes.set(d.jobId, d.sortMs);
+  const drafts = [
+    ...eventDrafts(events, fundsTimes),
+    ...jobItems,
+    ...attemptDrafts(attempts, jobSortTimes),
+  ].sort(
     (x, y) =>
       x.sortMs - y.sortMs ||
       TIE_ORDER[x.kind] - TIE_ORDER[y.kind] ||
