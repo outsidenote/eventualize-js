@@ -6,6 +6,6 @@ export default defineConfig({
   server: {
     port: 5174,
     strictPort: true,
-    proxy: { "/api": "http://localhost:3100" },
+    proxy: { "/api": "http://127.0.0.1:3100" },
   },
 });

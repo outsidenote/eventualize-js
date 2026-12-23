@@ -14,6 +14,8 @@ import { startWorker } from "./startWorker.js";
 const connectionString = process.env.POSTGRES_CONNECTION;
 if (!connectionString) throw new Error("POSTGRES_CONNECTION is not set");
 const port = Number(process.env.PORT ?? 3100);
+// Loopback by default: the API has no auth. Set HOST to expose it on purpose.
+const host = process.env.HOST ?? "127.0.0.1";
 
 const pool = new pg.Pool({ connectionString });
 const boss = new PgBoss(connectionString);
@@ -35,9 +37,9 @@ await startWorker(boss, {
   pollingIntervalSeconds: 0.5,
 });
 
-const server = createApp({ storage, pool, boss, settings }).listen(port);
+const server = createApp({ storage, pool, boss, settings }).listen(port, host);
 await once(server, "listening");
-console.log(`pgboss-sample backend listening on http://localhost:${port}`);
+console.log(`pgboss-sample backend listening on http://${host}:${port}`);
 
 let stopping = false;
 async function shutdown(signal: string): Promise<void> {

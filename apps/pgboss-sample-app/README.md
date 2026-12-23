@@ -30,16 +30,19 @@ adapter migrations and starts the backend and the Vite dev server. Read
 
 ## Settings
 
-| Setting | Values | Default |
-|---------|--------|---------|
-| `workerDelayMs` | integer 0 to 5000. Pause inside each attempt. | 1500 |
-| `failNextJob` | boolean. One shot: the next attempt fails, then the flag resets. | `false` |
+| Setting         | Values                                                           | Default |
+| --------------- | ---------------------------------------------------------------- | ------- |
+| `workerDelayMs` | integer 0 to 5000. Pause inside each attempt.                    | 1500    |
+| `failNextJob`   | boolean. One shot: the next attempt fails, then the flag resets. | `false` |
 
 Settings live in memory in the backend.
 
 ## API
 
-The backend listens on port 3100. Errors return JSON `{ error }`: 400 for bad
+The backend listens on `127.0.0.1:3100` by default. The API has no auth, so it
+does not listen on other network interfaces. Set `HOST` (for example `0.0.0.0`)
+only if you mean to expose it. Failed attempts show their error message in the
+log; keep the API local so only you see it. Errors return JSON `{ error }`: 400 for bad
 input, 404 for an unknown id, 409 for a conflict, 500 `{ error: "internal error" }`
 for anything else (the details go to the server log).
 
@@ -48,19 +51,19 @@ Input rules:
 - Account id (`:id` in `/api/accounts/:id/...`): matches `^[a-zA-Z0-9_-]{1,64}$`.
 - `amount`: a finite number, greater than 0, at most 1e12, with at most 2 decimals.
 
-| Route | What |
-|-------|------|
-| `GET /api/health` | `{ ok: true }` |
-| `GET /api/accounts` | `{ accounts }`: known accounts with their balance |
-| `POST /api/accounts/:id/deposit` | Deposit. Body: JSON object with `amount` |
-| `POST /api/accounts/:id/withdraw` | Withdraw. Same body |
-| `GET /api/accounts/:id/balance` | `{ balance, lagEvents }`. `balance` is `null` before the first balance event. `lagEvents` is funds events not yet in the balance |
-| `GET /api/accounts/:id/log` | `{ items, jobs }`: the live log. `?limit` is an integer from 1 to 1000, default 200 |
-| `GET /api/accounts/:id/timeline` | `{ items }`: the step-by-step timeline |
-| `GET /api/accounts/:id/timeline/:key` | Detail of one step |
-| `GET /api/settings` | Current settings |
-| `PUT /api/settings` | Update `workerDelayMs` and/or `failNextJob`. Returns the new settings. 400 if `workerDelayMs` is outside 0 to 5000 |
-| `POST /api/jobs/:id/retry` | Retry a failed job. 400 if `:id` is not a UUID, 404 if the job is unknown, 409 if the job is not `failed` (also when it left `failed` before pg-boss retried it) |
+| Route                                 | What                                                                                                                                                             |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/health`                     | `{ ok: true }`                                                                                                                                                   |
+| `GET /api/accounts`                   | `{ accounts }`: known accounts with their balance                                                                                                                |
+| `POST /api/accounts/:id/deposit`      | Deposit. Body: JSON object with `amount`                                                                                                                         |
+| `POST /api/accounts/:id/withdraw`     | Withdraw. Same body                                                                                                                                              |
+| `GET /api/accounts/:id/balance`       | `{ balance, lagEvents }`. `balance` is `null` before the first balance event. `lagEvents` is funds events not yet in the balance                                 |
+| `GET /api/accounts/:id/log`           | `{ items, jobs }`: the live log. `?limit` is an integer from 1 to 1000, default 200                                                                              |
+| `GET /api/accounts/:id/timeline`      | `{ items }`: the step-by-step timeline                                                                                                                           |
+| `GET /api/accounts/:id/timeline/:key` | Detail of one step                                                                                                                                               |
+| `GET /api/settings`                   | Current settings                                                                                                                                                 |
+| `PUT /api/settings`                   | Update `workerDelayMs` and/or `failNextJob`. Returns the new settings. 400 if `workerDelayMs` is outside 0 to 5000                                               |
+| `POST /api/jobs/:id/retry`            | Retry a failed job. 400 if `:id` is not a UUID, 404 if the job is unknown, 409 if the job is not `failed` (also when it left `failed` before pg-boss retried it) |
 
 ## The queue
 
