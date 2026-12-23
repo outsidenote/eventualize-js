@@ -1,5 +1,16 @@
 # @eventualize/postgres-storage-adapter
 
+## 9.1.0
+
+### Minor Changes
+
+- a0d41ff: Add `EvDbPostgresStorageAdapter` with the optional `messageSink` option. Use it with `@eventualize/postgres-pgboss` to write pg-boss jobs in the `store()` transaction.
+
+### Patch Changes
+
+- Updated dependencies [a0d41ff]
+  - @eventualize/relational-storage-adapter@9.1.0
+
 ## 9.0.0
 
 All `@eventualize/*` packages now share one version. Versions 7.x and 8.x were skipped to align with `@eventualize/dynamodb-storage-adapter`.
