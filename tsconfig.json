@@ -95,5 +95,8 @@
     {
       "path": "./apps/playground/backend"
     },
+    {
+      "path": "./apps/pgboss-sample-app/backend"
+    },
   ]
 }
