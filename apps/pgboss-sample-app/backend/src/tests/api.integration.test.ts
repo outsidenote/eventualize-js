@@ -17,6 +17,7 @@ import type { PrismaClient } from "@eventualize/relational-storage-adapter/EvDbP
 import { deposit } from "../commands/commands.js";
 import type { BalanceState } from "../domain/balanceView.js";
 import { FundsQueues } from "../domain/FundsQueues.js";
+import PgBossFundsStreamFactory from "../domain/PgBossFundsStreamFactory.js";
 import { ensureAttemptTable, PgAttemptRecorder } from "../db/attemptTable.js";
 import { readAttemptRows, readEventRows, readJobRows } from "../db/readRows.js";
 import { createApp } from "../http/createApp.js";
@@ -132,12 +133,15 @@ describe("pgboss-sample API on Postgres", { skip: !enabled, timeout: 300_000 }, 
       pollingIntervalSeconds: 0.5,
       process: (job, deps) => processImpl(job, deps),
     });
+    // First use of Prisma and the app modules is slow on a cold start. Pay it here, not in a test.
+    await PgBossFundsStreamFactory.get("warmup", storage, storage);
     const app = createApp({ storage, pool, boss, settings });
     server = app.listen(0);
     await once(server, "listening");
     const address = server.address();
     if (address === null || typeof address === "string") throw new Error("no port");
     base = `http://127.0.0.1:${address.port}`;
+    await getJson<{ ok: boolean }>("/api/health");
   });
 
   after(async () => {
@@ -177,7 +181,10 @@ describe("pgboss-sample API on Postgres", { skip: !enabled, timeout: 300_000 }, 
       messageSink: EvDbPgBossMessageSink.create(boss, []),
     });
 
-    await assert.rejects(deposit(noQueues, "acc-rollback", 10));
+    await assert.rejects(deposit(noQueues, "acc-rollback", 10), (err: Error) => {
+      assert.strictEqual(err.name, "EvDbPgBossUnroutedChannelError");
+      return true;
+    });
 
     assert.deepStrictEqual(await readEventRows(pool, "acc-rollback"), []);
     assert.deepStrictEqual(await readJobRows(pool, "acc-rollback"), []);
