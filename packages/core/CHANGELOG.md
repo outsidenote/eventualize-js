@@ -1,5 +1,9 @@
 # @eventualize/core
 
+## 9.1.0
+
+All `@eventualize/*` packages now share one version. No changes in this package since 9.0.0.
+
 ## 9.0.0
 
 All `@eventualize/*` packages now share one version. Versions 7.x and 8.x were skipped to align with `@eventualize/dynamodb-storage-adapter`.

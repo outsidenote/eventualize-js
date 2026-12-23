@@ -87,6 +87,10 @@ must keep the lint count. If a count goes up, revert and try another way.
   ESLint rule enforces this. Example:
   `apps/sample-app/src/eventstore/PointsStream/PointsStreamFactory.ts`.
 - View handlers are pure: return a new state object.
+- All published `@eventualize/*` packages share one version. `.changeset/config.json`
+  has `"fixed": [["@eventualize/*"]]`, so a changeset on one package bumps them all.
+  Do not remove that group. A new published package starts at the current shared
+  version (for example `9.0.0`), not at `0.0.0`. Private apps are not part of it.
 
 ## Gotchas
 
