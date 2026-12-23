@@ -1,6 +1,6 @@
 {
   "name": "@eventualize/postgres-pgboss",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Native pg-boss sink for the eventualize-js Postgres adapter.",
   "keywords": [
     "event-sourcing",
