@@ -178,7 +178,63 @@ describe("processBalanceJob", () => {
   });
 });
 
+describe("recorder failures", () => {
+  test("Given a recorder whose end throws on 'succeeded', When the job runs, Then no 'failed' end is recorded and the event is stored", async () => {
+    const adapter = new InMemoryStorageAdapter();
+    const calls: Call[] = [];
+    const recorder = fakeRecorder(calls);
+    const attempts: AttemptRecorder = {
+      start: recorder.start,
+      end: async (jobId, attempt, outcome, error) => {
+        calls.push({ kind: "end", jobId, attempt, outcome, error });
+        if (outcome === "succeeded") throw new Error("recorder down");
+      },
+    };
+
+    await assert.rejects(
+      processBalanceJob(makeJob(0, 100), {
+        storage: adapter,
+        settings: new SettingsStore(),
+        attempts,
+        sleep: async () => {},
+      }),
+      /recorder down/,
+    );
+
+    assert.strictEqual((await loadBalance(adapter)).amount, 100);
+    assert.deepStrictEqual(
+      calls.filter((c) => c.kind === "end").map((c) => c.kind === "end" && c.outcome),
+      ["succeeded"],
+    );
+  });
+
+  test("Given the work throws and the recorder end also throws, When the job runs, Then the rejection is the original work error", async () => {
+    const attempts: AttemptRecorder = {
+      start: async () => {},
+      end: async () => {
+        throw new Error("recorder down");
+      },
+    };
+    const settings = new SettingsStore();
+    settings.update({ failNextJob: true });
+
+    await assert.rejects(
+      processBalanceJob(makeJob(0, 100), {
+        storage: new InMemoryStorageAdapter(),
+        settings,
+        attempts,
+        sleep: async () => {},
+      }),
+      /forced failure \(fail next job\)/,
+    );
+  });
+});
+
 describe("SettingsStore", () => {
+  test("Given a new SettingsStore, When get, Then defaults are 1500 and false", () => {
+    assert.deepStrictEqual(new SettingsStore().get(), { workerDelayMs: 1500, failNextJob: false });
+  });
+
   test("Given SettingsStore, When update workerDelayMs 6000, Then ValidationError", () => {
     const store = new SettingsStore();
     assert.throws(() => store.update({ workerDelayMs: 6000 }), ValidationError);

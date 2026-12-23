@@ -7,7 +7,7 @@ const MAX_DELAY_MS = 5000;
 
 /** Runtime knobs for the balance worker. Held in memory. */
 export class SettingsStore {
-  private settings: Settings = { workerDelayMs: 0, failNextJob: false };
+  private settings: Settings = { workerDelayMs: 1500, failNextJob: false };
 
   get(): Settings {
     return { ...this.settings };

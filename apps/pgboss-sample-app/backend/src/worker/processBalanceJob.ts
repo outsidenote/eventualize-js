@@ -27,6 +27,7 @@ export async function processBalanceJob(
     accountId: data.payload.accountId,
     sourceOffset: data.offset,
   });
+  let outcome: AttemptOutcome = "skipped";
   try {
     await sleep(settings.get().workerDelayMs);
     if (settings.takeFailNext()) {
@@ -34,7 +35,6 @@ export async function processBalanceJob(
     }
     const stream = await AccountBalanceStreamFactory.get(data.payload.accountId, storage, storage);
     const prev = stream.views.Balance;
-    let outcome: AttemptOutcome = "skipped";
     if (data.offset > prev.lastSourceOffset) {
       stream.appendEventBalanceCalculated({
         amount: prev.amount + data.payload.delta,
@@ -45,10 +45,19 @@ export async function processBalanceJob(
       await stream.store();
       outcome = "succeeded";
     }
-    await attempts.end(job.id, attempt, outcome);
-    return outcome;
   } catch (err) {
-    await attempts.end(job.id, attempt, "failed", err instanceof Error ? err.message : String(err));
+    try {
+      await attempts.end(
+        job.id,
+        attempt,
+        "failed",
+        err instanceof Error ? err.message : String(err),
+      );
+    } catch {
+      // Recording failed too: keep the original error.
+    }
     throw err;
   }
+  await attempts.end(job.id, attempt, outcome);
+  return outcome;
 }
