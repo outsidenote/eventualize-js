@@ -81,6 +81,8 @@ must keep the lint count. If a count goes up, revert and try another way.
   `.test-support.ts`.
 - Packages have no `index.ts` barrel. Consumers deep-import through the
   `exports` wildcard, e.g. `@eventualize/core/factories/StreamFactoryBuilder`.
+  Exception: `@eventualize/postgres-pgboss` has `src/index.ts`, so its root import
+  works. Add new public exports of that package there.
 - A stream factory module holds only imports, one
   `const XFactory = new StreamFactoryBuilder(...)...build()`, `export default XFactory`,
   and an optional `export type XStreamType = typeof XFactory.StreamType`. The

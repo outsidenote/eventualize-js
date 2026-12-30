@@ -13,6 +13,21 @@ Tested with pg-boss 12.38.0. `pg-boss` is a peer dependency (`^12.38.0`). Instal
 pnpm add @eventualize/postgres-pgboss @eventualize/postgres-storage-adapter @eventualize/relational-storage-adapter pg-boss
 ```
 
+## Import
+
+Import from the package root, or from one file:
+
+```ts
+// from the root
+import { EvDbPgBossMessageSink, EvDbPgBossQueues } from "@eventualize/postgres-pgboss";
+
+// or from one file
+import { EvDbPgBossQueues } from "@eventualize/postgres-pgboss/EvDbPgBossQueues";
+```
+
+The root exports both classes, the two error classes and the public types. It needs a
+version later than 9.1.0.
+
 ## Queue map
 
 The key is the queue name and the message channel. The value is a pg-boss queue config
