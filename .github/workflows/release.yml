@@ -34,15 +34,32 @@ jobs:
       - name: Build
         run: pnpm run build
 
+      # The major version must match @changesets/cli: action v2 goes with CLI v3.
+      # With a mismatch, packages are published but no git tags are pushed.
       - name: Create Release Pull Request or Publish
         if: github.ref == 'refs/heads/main'
         id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
-          publish: pnpm run release
-          version: pnpm run version
-          title: 'chore: version packages'
-          commit: 'chore: version packages'
+          publish-script: pnpm run release
+          version-script: pnpm run version
+          pr-title: 'chore: version packages'
+          commit-message: 'chore: version packages'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: true
+
+      # Fails the release when a published version has no git tag on GitHub.
+      - name: Check that every package version has a git tag
+        if: steps.changesets.outputs.has-changesets == 'false'
+        run: |
+          set -euo pipefail
+          packages=$(pnpm ls -r --depth -1 --json | jq -r '.[] | select(.private | not) | "\(.name)@\(.version)"')
+          remote_tags=$(git ls-remote --tags origin | sed 's#.*refs/tags/##')
+          missing=0
+          for tag in $packages; do
+            if ! grep -qxF "$tag" <<< "$remote_tags"; then
+              echo "::error::Missing git tag $tag"
+              missing=1
+            fi
+          done
+          exit $missing
