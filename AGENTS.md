@@ -112,6 +112,9 @@ must keep the lint count. If a count goes up, revert and try another way.
 - `.js`, `.d.ts`, `.js.map` files inside `src/` are stray emit, not sources.
   Git ignores them. Edit the `.ts` file. A real `.js` source in `src/` needs a
   `!` exception in `.gitignore` (see `asyncapi-parser-stub.js`).
+- `changesets/action` in `.github/workflows/release.yml` and `@changesets/cli` must
+  have matching majors (action v2 with CLI v3). With a mismatch, the release publishes
+  to npm but pushes no git tags. The last step of that workflow fails if a tag is missing.
 - CI (`.github/workflows/ci.yml`) runs build, unit and per-database integration
   tests on Node 24. It does not run lint, so run it yourself.
 
