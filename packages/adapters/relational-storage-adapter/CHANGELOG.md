@@ -1,5 +1,11 @@
 # @eventualize/relational-storage-adapter
 
+## 9.2.0
+
+### Patch Changes
+
+- @eventualize/types@9.2.0
+
 ## 9.1.0
 
 ### Minor Changes

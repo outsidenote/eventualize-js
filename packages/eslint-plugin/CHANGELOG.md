@@ -1,5 +1,9 @@
 # @eventualize/eslint-plugin
 
+## 9.2.0
+
+No changes in this release.
+
 ## 9.1.0
 
 All `@eventualize/*` packages now share one version. No changes in this package since 9.0.0.

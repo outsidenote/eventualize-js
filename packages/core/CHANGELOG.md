@@ -1,5 +1,11 @@
 # @eventualize/core
 
+## 9.2.0
+
+### Patch Changes
+
+- @eventualize/types@9.2.0
+
 ## 9.1.0
 
 All `@eventualize/*` packages now share one version. No changes in this package since 9.0.0.
